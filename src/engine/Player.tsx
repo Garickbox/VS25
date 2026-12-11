@@ -3,6 +3,7 @@ import { TimelineClock, type ClockSnapshot } from './core/clock';
 import { createStageState, executeAction, animateMotions, animateAmbient } from './core/executor';
 import { validateLesson, type Lesson } from './core/schema';
 import { ttsService } from '../services/ttsService';
+import { renderCanvas } from './core/canvas';
 import { logger } from '../services/logger';
 
 type Mode = 'student' | 'teacher';
@@ -25,6 +26,7 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
   const onFinishRef = useRef(onFinish);
   onFinishRef.current = onFinish;
   const svgRef = useRef<SVGSVGElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const clockRef = useRef<TimelineClock | null>(null);
   const stageRef = useRef(createStageState());
   const rafRef = useRef<number | null>(null);
@@ -85,6 +87,18 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
 
     const loop = () => {
       if (svgRef.current) { animateMotions(stageRef.current, svgRef.current); animateAmbient(stageRef.current); }
+      if (canvasRef.current) {
+        const ctx = canvasRef.current.getContext('2d');
+        if (ctx) {
+          const dpr = window.devicePixelRatio || 1;
+          const W = 400 * dpr, H = 300 * dpr;
+          if (canvasRef.current.width !== W || canvasRef.current.height !== H) {
+            canvasRef.current.width = W; canvasRef.current.height = H;
+          }
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          renderCanvas(ctx, stageRef.current.canvas, performance.now());
+        }
+      }
       rafRef.current = requestAnimationFrame(loop);
     };
     rafRef.current = requestAnimationFrame(loop);
@@ -132,7 +146,8 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
       </div>
 
       <div style={{ flex: 1, position: 'relative', overflow: 'hidden', minHeight: 0 }}>
-        <svg ref={svgRef} viewBox={`0 0 ${slide.content.width} ${slide.content.height}`} preserveAspectRatio="xMidYMid meet" style={{ width: '100%', height: '100%', display: 'block' }} />
+        <svg ref={svgRef} viewBox={`0 0 ${slide.content.width} ${slide.content.height}`} preserveAspectRatio="xMidYMid meet" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
+        <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', aspectRatio: '4 / 3', objectFit: 'contain' }} />
         {paused && (<div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(5,8,24,.5)', backdropFilter: 'blur(2px)' }}><div style={{ fontSize: 64, opacity: .9 }}>⏸</div></div>)}
       </div>
 

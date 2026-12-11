@@ -24,6 +24,9 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ ...BaseAction, type: z.literal('widget_setState'), targetId: z.string(), params: z.record(z.string(), z.union([z.number(), z.string(), z.boolean()])) }),
   z.object({ ...BaseAction, type: z.literal('widget_highlight'), targetId: z.string(), part: z.string() }),
   z.object({ ...BaseAction, type: z.literal('play_sound'), sound: z.enum(['launch', 'thud', 'ding', 'buzz', 'whoosh']) }),
+  z.object({ ...BaseAction, type: z.literal('canvas_glow'), x: z.number(), y: z.number(), r: z.number(), color: z.string(), intensity: z.number().default(0.8), periodMs: z.number().default(2000) }),
+  z.object({ ...BaseAction, type: z.literal('canvas_particles'), path: z.array(z.tuple([z.number(), z.number()])), count: z.number().default(15), color: z.string(), size: z.number().default(2.5), cycleMs: z.number().default(3000) }),
+  z.object({ ...BaseAction, type: z.literal('canvas_wave'), x: z.number(), y: z.number(), w: z.number(), amplitude: z.number().default(8), frequency: z.number().default(3), color: z.string(), periodMs: z.number().default(2000) }),
   z.object({ ...BaseAction, type: z.literal('play_video'), src: z.string(), blocking: z.boolean().default(true) }),
   z.object({
     ...BaseAction, type: z.literal('wait_user'), prompt: z.string().optional(), blocking: z.boolean().default(true),
@@ -78,5 +81,5 @@ export const ACTION_TYPES = [
   'motion_projectile', 'motion_trail', 'motion_vector', 'motion_linear',
   'ambient_twinkle', 'ambient_pulse', 'ambient_orbit',
   'widget_setState', 'widget_highlight',
-  'play_sound', 'play_video', 'wait_user',
+  'play_sound', 'play_video', 'canvas_glow', 'canvas_particles', 'canvas_wave', 'wait_user',
 ] as const;

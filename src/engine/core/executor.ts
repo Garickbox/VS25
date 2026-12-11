@@ -1,16 +1,18 @@
 import type { Action } from './schema';
+import { createCanvasState, addCanvasAction, type CanvasState } from './canvas';
 import { ttsService } from '../../services/ttsService';
 
 const NS = 'http://www.w3.org/2000/svg';
 
 export interface StageState {
+  canvas: CanvasState;
   elements: Map<string, SVGGraphicsElement>;
   ambient: Map<string, { startedAt: number; action: Action }>;
   motions: Map<string, { startedAt: number; action: Action }>;
 }
 
 export function createStageState(): StageState {
-  return { elements: new Map(), ambient: new Map(), motions: new Map() };
+  return { canvas: createCanvasState(), elements: new Map(), ambient: new Map(), motions: new Map() };
 }
 
 let audioCtx: AudioContext | null = null;
@@ -59,6 +61,11 @@ export function executeAction(state: StageState, action: Action, svg: SVGSVGElem
   const now = performance.now();
 
   switch (action.type) {
+    case 'canvas_glow':
+    case 'canvas_particles':
+    case 'canvas_wave':
+      addCanvasAction(state.canvas, action, now);
+      break;
     case 'speech': playSpeech(action.text); break;
 
     case 'spotlight': {

@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "id": "physics-chain-v2",
+  "title": "Электрическая цепь · живой урок",
+  "subject": "physics",
+  "grade": 8,
+  "slides": [
+    {
+      "id": "s1", "title": "Электричество", "subtitle": "От атома до лампочки",
+      "background": "stars",
+      "content": { "width": 400, "height": 300, "elements": [
+        { "id": "title", "kind": "text", "attrs": { "x": 200, "y": 260, "fill": "#22d3ee", "font-size": 20, "text-anchor": "middle", "text": "ЭЛЕКТРИЧЕСТВО", "font-weight": "800", "letter-spacing": 4 } },
+        { "id": "sub", "kind": "text", "attrs": { "x": 200, "y": 282, "fill": "#64748b", "font-size": 11, "text-anchor": "middle", "text": "что течёт по проводам", "letter-spacing": 2 } }
+      ]},
+      "actions": [
+        { "type": "canvas_glow", "x": 200, "y": 140, "r": 90, "color": "#22d3ee", "intensity": 0.6, "periodMs": 3000 },
+        { "type": "canvas_glow", "x": 200, "y": 140, "r": 35, "color": "#67e8f9", "intensity": 0.95, "periodMs": 2000 },
+        { "type": "canvas_particles", "path": [[200, 140], [260, 100], [300, 160], [240, 200], [180, 160], [160, 100], [200, 140]], "count": 25, "color": "#a78bfa", "size": 2, "cycleMs": 5000 },
+        { "type": "speech", "text": "Здравствуй! Сегодня разберём, что такое электричество и как оно работает." },
+        { "type": "speech", "text": "Узнаем, откуда берётся ток, что такое напряжение и как собрать цепь." }
+      ]
+    },
+    {
+      "id": "s2", "title": "Электрон", "subtitle": "Крошечная частица с зарядом",
+      "background": "grid",
+      "content": { "width": 400, "height": 300, "elements": [] },
+      "actions": [
+        { "type": "speech", "text": "Всё начинается с электрона — крошечной частицы с отрицательным зарядом." },
+        { "type": "canvas_glow", "x": 200, "y": 150, "r": 50, "color": "#22d3ee", "intensity": 0.9, "periodMs": 1800 },
+        { "type": "canvas_particles", "path": [[200, 150], [200, 150]], "count": 8, "color": "#67e8f9", "size": 1.5, "cycleMs": 1500 },
+        { "type": "wb_text", "x": 200, "y": 220, "text": "e⁻", "size": 28, "color": "#22d3ee" },
+        { "type": "speech", "text": "Электроны есть в каждом атоме. Они вращаются вокруг ядра." },
+        { "type": "wb_text", "x": 200, "y": 260, "text": "заряд = −1.6·10⁻¹⁹ Кл", "size": 12, "color": "#94a3b8" }
+      ]
+    },
+    {
+      "id": "s3", "title": "Свободные электроны", "subtitle": "Почему металл проводит ток",
+      "background": "grid",
+      "content": { "width": 400, "height": 300, "elements": [
+        { "id": "wire", "kind": "rect", "attrs": { "x": 40, "y": 145, "width": 320, "height": 14, "fill": "#0f172a", "rx": 7, "stroke": "#334155", "stroke-width": 2 } }
+      ]},
+      "actions": [
+        { "type": "speech", "text": "В металлах есть свободные электроны. Они не привязаны к атомам." },
+        { "type": "canvas_particles", "path": [[46, 152], [354, 152]], "count": 20, "color": "#22d3ee", "size": 3, "cycleMs": 4000 },
+        { "type": "speech", "text": "Без электрического поля они движутся хаотично — куда попало." },
+        { "type": "canvas_wave", "x": 40, "y": 130, "w": 320, "amplitude": 6, "frequency": 4, "color": "#94a3b8", "periodMs": 2000 },
+        { "type": "speech", "text": "Но если приложить напряжение — они начнут двигаться в одном направлении. Это и есть ток." }
+      ]
+    },
+    {
+      "id": "s4", "title": "Собираем цепь", "subtitle": "Батарейка → провод → лампа → обратно",
+      "background": "grid",
+      "content": { "width": 400, "height": 300, "elements": [
+        { "id": "bat", "kind": "rect", "attrs": { "x": 60, "y": 140, "width": 30, "height": 30, "fill": "#78350f", "stroke": "#fbbf24", "stroke-width": 2, "rx": 4 } },
+        { "id": "batp", "kind": "text", "attrs": { "x": 72, "y": 160, "fill": "#fbbf24", "font-size": 16, "text-anchor": "middle", "text": "+", "font-weight": "800" } },
+        { "id": "lamp", "kind": "circle", "attrs": { "cx": 320, "cy": 155, "r": 18, "fill": "#1f2937", "stroke": "#fbbf24", "stroke-width": 2 } },
+        { "id": "wire1", "kind": "path", "attrs": { "d": "M 90 155 L 302 155", "stroke": "#334155", "stroke-width": 3, "fill": "none" } },
+        { "id": "wire2", "kind": "path", "attrs": { "d": "M 320 173 L 320 230 L 75 230 L 75 170", "stroke": "#334155", "stroke-width": 3, "fill": "none" } }
+      ]},
+      "actions": [
+        { "type": "speech", "text": "Соберём простую цепь. Батарейка, провод, лампочка и обратный провод." },
+        { "type": "canvas_glow", "x": 75, "y": 155, "r": 30, "color": "#fbbf24", "intensity": 0.8, "periodMs": 1500 },
+        { "type": "speech", "text": "Батарейка создаёт напряжение — разность потенциалов между полюсами." },
+        { "type": "canvas_particles", "path": [[90, 155], [302, 155]], "count": 12, "color": "#22d3ee", "size": 2.5, "cycleMs": 2500 },
+        { "type": "canvas_glow", "x": 320, "y": 155, "r": 45, "color": "#fbbf24", "intensity": 1, "periodMs": 1200 },
+        { "type": "speech", "text": "Как только круг замкнулся — пошёл ток, лампочка загорелась." },
+        { "type": "canvas_particles", "path": [[320, 173], [320, 230], [75, 230], [75, 170]], "count": 10, "color": "#22d3ee", "size": 2.5, "cycleMs": 2500 }
+      ]
+    },
+    {
+      "id": "s5", "title": "Сила тока", "subtitle": "I = q / t",
+      "background": "grid",
+      "content": { "width": 400, "height": 300, "elements": [] },
+      "actions": [
+        { "type": "speech", "text": "Сила тока показывает, какой заряд проходит за секунду." },
+        { "type": "wb_text", "x": 200, "y": 90, "text": "I = q / t", "size": 44, "color": "#22d3ee" },
+        { "type": "wb_text", "x": 200, "y": 150, "text": "I — ампер (А)", "size": 15, "color": "#94a3b8" },
+        { "type": "wb_text", "x": 200, "y": 175, "text": "q — кулон (Кл)", "size": 15, "color": "#94a3b8" },
+        { "type": "wb_text", "x": 200, "y": 200, "text": "t — секунда (с)", "size": 15, "color": "#94a3b8" },
+        { "type": "canvas_glow", "x": 200, "y": 90, "r": 70, "color": "#22d3ee", "intensity": 0.4, "periodMs": 2500 },
+        { "type": "speech", "text": "Один ампер — это один кулон за секунду. Больше заряд — сильнее ток." }
+      ]
+    },
+    {
+      "id": "s6", "title": "Закон Ома", "subtitle": "I = U / R",
+      "background": "grid",
+      "content": { "width": 400, "height": 300, "elements": [] },
+      "actions": [
+        { "type": "speech", "text": "Главный закон электричества — закон Ома." },
+        { "type": "wb_text", "x": 200, "y": 70, "text": "I = U / R", "size": 48, "color": "#22d3ee" },
+        { "type": "canvas_glow", "x": 200, "y": 70, "r": 80, "color": "#22d3ee", "intensity": 0.5, "periodMs": 2200 },
+        { "type": "wb_text", "x": 200, "y": 135, "text": "I — сила тока (А)", "size": 14, "color": "#94a3b8" },
+        { "type": "wb_text", "x": 200, "y": 158, "text": "U — напряжение (В)", "size": 14, "color": "#94a3b8" },
+        { "type": "wb_text", "x": 200, "y": 181, "text": "R — сопротивление (Ом)", "size": 14, "color": "#94a3b8" },
+        { "type": "speech", "text": "Ток прямо пропорционален напряжению и обратно пропорционален сопротивлению." },
+        { "type": "speech", "text": "Больше напряжение — сильнее ток. Больше сопротивление — слабее ток." }
+      ]
+    },
+    {
+      "id": "s7", "title": "Последовательное соединение", "subtitle": "R = R1 + R2",
+      "background": "grid",
+      "content": { "width": 400, "height": 300, "elements": [
+        { "id": "wire", "kind": "rect", "attrs": { "x": 40, "y": 148, "width": 320, "height": 8, "fill": "#0f172a", "rx": 4 } },
+        { "id": "bat", "kind": "rect", "attrs": { "x": 30, "y": 138, "width": 16, "height": 28, "fill": "#fbbf24", "rx": 3 } },
+        { "id": "r1", "kind": "rect", "attrs": { "x": 140, "y": 136, "width": 36, "height": 32, "fill": "#422006", "stroke": "#fb923c", "stroke-width": 2, "rx": 3 } },
+        { "id": "r2", "kind": "rect", "attrs": { "x": 230, "y": 136, "width": 36, "height": 32, "fill": "#422006", "stroke": "#fb923c", "stroke-width": 2, "rx": 3 } },
+        { "id": "rl1", "kind": "text", "attrs": { "x": 158, "y": 190, "fill": "#fb923c", "font-size": 13, "text-anchor": "middle", "text": "R1", "font-weight": "700" } },
+        { "id": "rl2", "kind": "text", "attrs": { "x": 248, "y": 190, "fill": "#fb923c", "font-size": 13, "text-anchor": "middle", "text": "R2", "font-weight": "700" } }
+      ]},
+      "actions": [
+        { "type": "speech", "text": "При последовательном соединении резисторы стоят друг за другом." },
+        { "type": "canvas_particles", "path": [[40, 152], [140, 152]], "count": 6, "color": "#22d3ee", "size": 2.5, "cycleMs": 2000 },
+        { "type": "canvas_particles", "path": [[176, 152], [230, 152]], "count": 5, "color": "#22d3ee", "size": 2.5, "cycleMs": 2000 },
+        { "type": "canvas_particles", "path": [[266, 152], [360, 152]], "count": 6, "color": "#22d3ee", "size": 2.5, "cycleMs": 2000 },
+        { "type": "speech", "text": "Ток один и тот же через все резисторы. Он не разветвляется." },
+        { "type": "speech", "text": "Общее сопротивление — сумма всех. R равно R1 плюс R2." },
+        { "type": "wb_text", "x": 200, "y": 240, "text": "R = R1 + R2", "size": 22, "color": "#22d3ee" }
+      ]
+    },
+    {
+      "id": "s8", "title": "Задача", "subtitle": "U = 6 В, R1 = 2 Ом, R2 = 4 Ом",
+      "background": "grid",
+      "content": { "width": 400, "height": 300, "elements": [] },
+      "actions": [
+        { "type": "speech", "text": "Задача. Напряжение 6 вольт. Два резистора последовательно: 2 и 4 ома. Найти силу тока." },
+        { "type": "wb_text", "x": 200, "y": 60, "text": "Дано:", "size": 15, "color": "#fb923c" },
+        { "type": "wb_text", "x": 200, "y": 85, "text": "U = 6 В; R1 = 2 Ом; R2 = 4 Ом", "size": 14, "color": "#e2e8f0" },
+        { "type": "wb_text", "x": 200, "y": 120, "text": "Решение:", "size": 15, "color": "#fb923c" },
+        { "type": "wb_text", "x": 200, "y": 145, "text": "R = R1 + R2 = 6 Ом", "size": 14, "color": "#e2e8f0" },
+        { "type": "wb_text", "x": 200, "y": 175, "text": "I = U / R = 6 / 6 = 1 А", "size": 16, "color": "#22d3ee" },
+        { "type": "canvas_glow", "x": 200, "y": 175, "r": 90, "color": "#22d3ee", "intensity": 0.35, "periodMs": 2200 },
+        { "type": "speech", "text": "Сумма сопротивлений 6 ом. По закону Ома ток 6 делить на 6 = 1 ампер." }
+      ]
+    },
+    {
+      "id": "s9", "title": "Конспект", "subtitle": "Запиши в тетрадь",
+      "background": "grid",
+      "content": { "width": 400, "height": 300, "elements": [] },
+      "actions": [
+        { "type": "speech", "text": "Соберём главное в пять пунктов." },
+        { "type": "wb_text", "x": 200, "y": 50, "text": "1. Ток — направленное движение зарядов.", "size": 12, "color": "#e2e8f0" },
+        { "type": "wb_text", "x": 200, "y": 85, "text": "2. I = q / t — сила тока.", "size": 12, "color": "#e2e8f0" },
+        { "type": "wb_text", "x": 200, "y": 120, "text": "3. I = U / R — закон Ома.", "size": 12, "color": "#22d3ee" },
+        { "type": "wb_text", "x": 200, "y": 155, "text": "4. Последовательно: R = R1 + R2.", "size": 12, "color": "#e2e8f0" },
+        { "type": "wb_text", "x": 200, "y": 190, "text": "5. Цепь — замкнутый путь для тока.", "size": 12, "color": "#e2e8f0" },
+        { "type": "speech", "text": "Эти пять пунктов — основа всей темы." }
+      ]
+    },
+    {
+      "id": "s10", "title": "До встречи", "subtitle": "Итог урока",
+      "background": "stars",
+      "content": { "width": 400, "height": 300, "elements": [
+        { "id": "t1", "kind": "text", "attrs": { "x": 200, "y": 260, "fill": "#22d3ee", "font-size": 18, "text-anchor": "middle", "text": "УРОК ЗАКОНЧЕН", "font-weight": "800", "letter-spacing": 3 } }
+      ]},
+      "actions": [
+        { "type": "canvas_glow", "x": 200, "y": 150, "r": 100, "color": "#a78bfa", "intensity": 0.6, "periodMs": 3000 },
+        { "type": "canvas_particles", "path": [[100, 150], [200, 50], [300, 150], [200, 250], [100, 150]], "count": 30, "color": "#67e8f9", "size": 1.5, "cycleMs": 6000 },
+        { "type": "speech", "text": "Урок закончен. Мы разобрали ток, цепь, закон Ома и последовательное соединение." },
+        { "type": "speech", "text": "В следующий раз — параллельное соединение. До встречи!" }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import example from '../engine/lessons/example.json';
 import chain from '../engine/lessons/chain.json';
+import chainV2 from '../engine/lessons/chain-v2.json';
 import type { Lesson } from '../engine/core/schema';
 import { listGenerated } from '../services/lessonGenerator';
 

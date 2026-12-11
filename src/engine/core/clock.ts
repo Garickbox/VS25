@@ -41,6 +41,9 @@ function estimateDuration(a: Action): number {
     case 'motion_linear': return a.durationMs;
     case 'play_video': return 3000;
     case 'wait_user': return 0;
+    case 'canvas_glow':
+    case 'canvas_particles':
+    case 'canvas_wave': return 0;
     case 'ambient_twinkle':
     case 'ambient_pulse':
     case 'ambient_orbit': return 0;
