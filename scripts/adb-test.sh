@@ -1,59 +1,40 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
 PKG="ru.vs25.school"
 MODE="${1:-local}"
 APK="android/app/build/outputs/apk/debug/app-debug.apk"
 
-echo "=== VS25 ADB Diagnostic Suite ==="
+echo "=== VS25 ADB + HTTP API debug ==="
 
 if [[ "$MODE" == "--from-github" ]]; then
-  echo "[0/6] Скачивание подписанного APK из последнего GitHub Release..."
-  if ! command -v gh >/dev/null 2>&1; then
-    echo "ERROR: нужен GitHub CLI (pkg install gh && gh auth login)"
-    exit 1
-  fi
-  rm -f /tmp/VS25-arm64-signed.apk
-  gh release download latest -p "VS25-arm64-signed.apk" -D /tmp
+  command -v gh >/dev/null 2>&1 || { echo "ERROR: нужен gh (pkg install gh && gh auth login)"; exit 1; }
+  gh release download latest -p "VS25-arm64-signed.apk" -D /tmp --clobber
   APK="/tmp/VS25-arm64-signed.apk"
 fi
 
-if ! command -v adb >/dev/null 2>&1; then
-  echo "ERROR: adb не найден. Выполните: pkg install android-tools"
-  exit 1
-fi
-
-STATE="$(adb get-state 2>/dev/null || true)"
-if [[ "$STATE" != "device" ]]; then
-  echo "Устройство не подключено. Включите Отладку по Wi-Fi:"
-  echo "  adb pair localhost:<PORT_PAIR>"
-  echo "  adb connect localhost:<PORT_CONNECT>"
-  adb devices -l
-  exit 1
-fi
-
-echo "[1/6] Устройство:"
-adb devices -l | sed -n '2p'
+command -v adb >/dev/null 2>&1 || { echo "ERROR: adb (pkg install android-tools)"; exit 1; }
+[[ "$(adb get-state 2>/dev/null || true)" == "device" ]] || { echo "adb: устройство не подключено (adb pair / connect)"; exit 1; }
 
 if [[ -f "$APK" && "$MODE" != "--logs-only" ]]; then
-  echo "[2/6] Установка $APK..."
-  adb install -r "$APK"
-else
-  echo "[2/6] Пропуск установки APK"
+  echo "[1/5] Установка $APK..."
+  adb install -r "$APK" || echo "(если подпись другая — удали приложение и повтори)"
 fi
 
-echo "[3/6] Перезапуск $PKG и сброс старого logcat..."
+echo "[2/5] Запуск и логи..."
 adb logcat -c
 adb shell am force-stop "$PKG" || true
-adb shell am start -n "$PKG/.MainActivity"
+adb shell am start -n "$PKG/.MainActivity" >/dev/null
 sleep 3
 
-echo "[4/6] Снимок памяти процесса:"
-adb shell dumpsys meminfo "$PKG" | head -n 20 || true
+echo "[3/5] Проверка HTTP API (localhost:8080)..."
+adb forward tcp:8080 tcp:8080 >/dev/null 2>&1 || true
+curl -s --max-time 3 http://localhost:8080/api/health || echo "API: не отвечает (плагин стартует при загрузке, проверь logcat)"
+echo
+curl -s --max-time 3 "http://localhost:8080/api/logs?n=10" || echo "(logs недоступны)"
+echo
 
-echo "[5/6] Краши и локальный файл логов vs25_debug.log:"
-adb logcat -d -b crash | tail -n 30 || true
-adb shell "run-as $PKG cat files/vs25_debug.log" 2>/dev/null | tail -n 40 || echo "(Для release-сборки используйте logcat ниже)"
+echo "[4/5] Native file log (через run-as):"
+adb shell "run-as $PKG cat files/vs25_debug.log" 2>/dev/null | tail -n 30 || echo "(release: см. logcat)"
 
-echo "[6/6] Живой лог (VS25 + Capacitor + Chromium + AndroidRuntime). Ctrl+C для выхода..."
+echo "[5/5] Живой logcat (VS25 + Capacitor + chromium + AndroidRuntime). Ctrl+C для выхода..."
 adb logcat -v time VS25:V Capacitor:V chromium:W AndroidRuntime:E *:S

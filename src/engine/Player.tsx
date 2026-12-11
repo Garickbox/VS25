@@ -3,6 +3,7 @@ import { TimelineClock, type ClockSnapshot } from './core/clock';
 import { createStageState, executeAction, animateMotions, animateAmbient } from './core/executor';
 import { validateLesson, type Lesson } from './core/schema';
 import { ttsService } from '../services/ttsService';
+import { logger } from '../services/logger';
 
 interface PlayerProps {
   lessonJson: unknown;
@@ -71,12 +72,14 @@ export function OpenMAICPlayer({ lessonJson, onExit, onFinish }: PlayerProps) {
     });
 
     if (clockRef.current) clockRef.current.destroy();
+    logger.info('Player', 'slide loaded', `idx=${slideIdx} id=${slide.id}`);
     const clock = new TimelineClock(
       (s) => {
         setSnap(s);
         if (s.status === 'ended' && !finishedRef.current) { finishedRef.current = true; onFinish?.(lesson.slides.length, lesson.slides.length); }
       },
       (seg) => {
+        logger.info('Player', 'action', seg.action.type + (seg.action.id ? ' #' + seg.action.id : ''));
         if (svgRef.current) executeAction(stageRef.current, seg.action, svgRef.current);
       },
     );

@@ -81,7 +81,7 @@ if (!appGradle.includes('signingConfig signingConfigs.release')) {
 if (!appGradle.includes('sherpa-onnx-static-link-onnxruntime-2.0.4.aar')) {
   appGradle = appGradle.replace(
     'dependencies {',
-    `dependencies {\n    implementation files("libs/sherpa-onnx-static-link-onnxruntime-2.0.4.aar")\n    implementation "com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1"\n    implementation "androidx.security:security-crypto:1.1.0-alpha06"`
+    `dependencies {\n    implementation files("libs/sherpa-onnx-static-link-onnxruntime-2.0.4.aar")\n    implementation "com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1"\n    implementation "androidx.security:security-crypto:1.1.0-alpha06"\n    implementation "org.nanohttpd:nanohttpd:2.3.1"`
   );
 }
 

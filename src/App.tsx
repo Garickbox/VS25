@@ -8,6 +8,7 @@ import { ProfilesScreen } from './screens/ProfilesScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { GenerateScreen } from './screens/GenerateScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
+import { logger } from './services/logger';
 
 type Screen = 'profiles' | 'catalog' | 'player' | 'settings' | 'generate' | 'progress';
 
@@ -16,6 +17,9 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>(() => (getCurrentProfile() ? 'catalog' : 'profiles'));
   const [running, setRunning] = useState<LessonEntry | null>(null);
   const [lessons, setLessons] = useState<LessonEntry[]>(() => getAllLessons());
+
+  useEffect(() => { logger.info('App', 'mounted'); }, []);
+  useEffect(() => { logger.info('App', 'screen changed', screen); }, [screen]);
 
   useEffect(() => { void ttsService.warmup('irina'); }, []);
   useEffect(() => { if (screen === 'catalog') setLessons(getAllLessons()); }, [screen]);

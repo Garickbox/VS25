@@ -20,6 +20,10 @@ export interface VS25NativePlugin {
     generationId: number;
   }): Promise<{ queued: boolean; generationId: number }>;
   stopTts(): Promise<void>;
+  log(options: { level: string; scope: string; message: string; detail?: string }): Promise<void>;
+  getLogs(options: { n: number }): Promise<{ lines: string[] }>;
+  startDebugServer(): Promise<{ ok: boolean }>;
+  stopDebugServer(): Promise<void>;
   addListener(eventName: 'ttsEvent', listener: (data: TtsEvent) => void): Promise<{ remove: () => void }>;
 }
 
