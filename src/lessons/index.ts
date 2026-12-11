@@ -1,4 +1,5 @@
 import example from '../engine/lessons/example.json';
+import chain from '../engine/lessons/chain.json';
 import type { Lesson } from '../engine/core/schema';
 import { listGenerated } from '../services/lessonGenerator';
 
@@ -12,7 +13,17 @@ export const LESSON_REGISTRY: LessonEntry[] = [{
   slidesCount: (example as Lesson).slides.length,
   source: 'builtin',
   json: example,
-}];
+},
+{
+  id: (chain as Lesson).id,
+  title: (chain as Lesson).title,
+  subject: (chain as Lesson).subject,
+  grade: (chain as Lesson).grade,
+  slidesCount: (chain as Lesson).slides.length,
+  source: 'builtin',
+  json: chain,
+},
+];
 
 export function getAllLessons(): LessonEntry[] {
   const gen: LessonEntry[] = listGenerated().map((g) => ({ id: g.id, title: g.title, subject: g.subject, grade: g.grade, slidesCount: g.slidesCount, source: 'generated', json: g.json }));

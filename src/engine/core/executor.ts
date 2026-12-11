@@ -177,6 +177,7 @@ export function executeAction(state: StageState, action: Action, svg: SVGSVGElem
     case 'motion_projectile':
     case 'motion_trail':
     case 'motion_vector':
+    case 'motion_linear':
       state.motions.set(action.targetId, { startedAt: now, action });
       break;
 
@@ -243,6 +244,20 @@ export function animateMotions(state: StageState, svg: SVGSVGElement): void {
         trail.setAttribute('stroke', a.color);
         trail.setAttribute('fill', 'none');
         trail.setAttribute('stroke-width', '2');
+      }
+    }
+    if (a.type === 'motion_linear') {
+      const total = a.durationMs;
+      let prog = (now - m.startedAt) / total;
+      if (a.loop) prog = prog % 1; else prog = Math.min(1, prog);
+      // ease-in-out
+      const e = prog < 0.5 ? 2 * prog * prog : 1 - Math.pow(-2 * prog + 2, 2) / 2;
+      const x = a.fromX + (a.toX - a.fromX) * e;
+      const y = a.fromY + (a.toY - a.fromY) * e;
+      const el = svg.querySelector(`#${a.targetId}`) as SVGCircleElement | SVGRectElement | null;
+      if (el) {
+        if (el.tagName === 'circle') { el.setAttribute('cx', String(x)); el.setAttribute('cy', String(y)); }
+        else { el.setAttribute('x', String(x)); el.setAttribute('y', String(y)); }
       }
     }
     if (a.type === 'motion_vector') {

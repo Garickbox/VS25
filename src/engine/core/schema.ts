@@ -16,6 +16,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ ...BaseAction, type: z.literal('wb_clear') }),
   z.object({ ...BaseAction, type: z.literal('motion_projectile'), targetId: z.string(), angle: z.number(), speed: z.number(), g: z.number().default(9.81), startX: z.number(), startY: z.number(), scaleX: z.number().default(5), scaleY: z.number().default(5), durationMs: z.number(), blocking: z.boolean().default(true) }),
   z.object({ ...BaseAction, type: z.literal('motion_trail'), targetId: z.string(), followId: z.string(), maxLength: z.number().default(100), color: z.string().default('#22d3ee') }),
+  z.object({ ...BaseAction, type: z.literal('motion_linear'), targetId: z.string(), fromX: z.number(), fromY: z.number(), toX: z.number(), toY: z.number(), durationMs: z.number(), loop: z.boolean().default(false) }),
   z.object({ ...BaseAction, type: z.literal('motion_vector'), targetId: z.string(), followId: z.string(), kind: z.enum(['vx', 'vy', 'both']), scale: z.number().default(0.3) }),
   z.object({ ...BaseAction, type: z.literal('ambient_twinkle'), targetId: z.string(), baseOpacity: z.number().default(0.3), amplitude: z.number().default(0.3), periodMs: z.number().default(3000) }),
   z.object({ ...BaseAction, type: z.literal('ambient_pulse'), targetId: z.string(), property: z.enum(['r', 'opacity', 'scale']), from: z.number(), to: z.number(), periodMs: z.number().default(2000) }),
@@ -74,7 +75,7 @@ export const safeValidateLesson = (json: unknown) => LessonSchema.safeParse(json
 export const ACTION_TYPES = [
   'speech', 'spotlight', 'laser', 'highlight',
   'wb_draw', 'wb_text', 'wb_shape', 'wb_clear',
-  'motion_projectile', 'motion_trail', 'motion_vector',
+  'motion_projectile', 'motion_trail', 'motion_vector', 'motion_linear',
   'ambient_twinkle', 'ambient_pulse', 'ambient_orbit',
   'widget_setState', 'widget_highlight',
   'play_sound', 'play_video', 'wait_user',

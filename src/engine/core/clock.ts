@@ -38,6 +38,7 @@ function estimateDuration(a: Action): number {
     case 'motion_projectile': return a.durationMs;
     case 'motion_trail': return 3000;
     case 'motion_vector': return 2000;
+    case 'motion_linear': return a.durationMs;
     case 'play_video': return 3000;
     case 'wait_user': return 0;
     case 'ambient_twinkle':
