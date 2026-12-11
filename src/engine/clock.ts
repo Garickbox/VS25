@@ -17,10 +17,14 @@ export interface TimelineClockCallbacks {
   onComplete?: (generationId: number) => void;
 }
 
+export interface TimelineClockOptions {
+  audioGated?: boolean;
+}
+
 /**
  * Monotonic, pausable master clock with generationId guard.
- * Guarantees deterministic beat synchronization across 0.7x-1.5x rates
- * and prevents race conditions when seeking, pausing, or switching steps.
+ * Supports deterministic frame stepping in tests and real audio-gated
+ * beat transitions in the live player so visuals never outrun speech.
  */
 export class TimelineClock {
   private beats: NarrationBeat[] = [];
@@ -33,9 +37,11 @@ export class TimelineClock {
   private rafId: number | null = null;
   private lastFrameTs: number | null = null;
   private callbacks: TimelineClockCallbacks;
+  private audioGated: boolean;
 
-  constructor(callbacks: TimelineClockCallbacks = {}) {
+  constructor(callbacks: TimelineClockCallbacks = {}, options: TimelineClockOptions = {}) {
     this.callbacks = callbacks;
+    this.audioGated = Boolean(options.audioGated);
   }
 
   public loadBeats(beats: NarrationBeat[], rate = this.rate): ClockSnapshot {
@@ -57,6 +63,7 @@ export class TimelineClock {
 
   public play(): ClockSnapshot {
     if (this.beats.length === 0) return this.getSnapshot();
+    const wasPaused = this.status === 'paused';
     if (this.status === 'completed') {
       this.elapsedMs = 0;
       this.activeBeatIndex = -1;
@@ -66,7 +73,16 @@ export class TimelineClock {
 
     this.status = 'playing';
     this.lastFrameTs = nowMs();
-    this.syncBeatForElapsed(this.elapsedMs, this.generationId);
+    if (wasPaused && this.audioGated && this.activeBeatIndex >= 0) {
+      this.generationId += 1;
+      this.callbacks.onBeatEnter?.(
+        this.beats[this.activeBeatIndex],
+        this.activeBeatIndex,
+        this.generationId
+      );
+    } else {
+      this.syncBeatForElapsed(this.elapsedMs, this.generationId);
+    }
     this.callbacks.onTick?.(this.getSnapshot());
     this.scheduleFrame();
     return this.getSnapshot();
@@ -110,11 +126,48 @@ export class TimelineClock {
   }
 
   /**
+   * Called by the audio layer when the active beat finishes playing.
+   * Advances cleanly into the next beat (or completes the step) only if generationId still matches.
+   */
+  public notifyBeatAudioEnded(genId: number): ClockSnapshot {
+    if (!this.audioGated || genId !== this.generationId || this.status !== 'playing') {
+      return this.getSnapshot();
+    }
+    const nextIdx = this.activeBeatIndex + 1;
+    if (nextIdx < this.beats.length) {
+      this.elapsedMs = this.beats[nextIdx].startOffsetMs;
+      this.syncBeatForElapsed(this.elapsedMs, genId);
+      this.callbacks.onTick?.(this.getSnapshot());
+      return this.getSnapshot();
+    }
+
+    this.stopRaf();
+    this.elapsedMs = this.totalMs;
+    this.status = 'completed';
+    const snap = this.getSnapshot();
+    this.callbacks.onTick?.(snap);
+    this.callbacks.onComplete?.(genId);
+    return snap;
+  }
+
+  /**
    * Advances clock deterministically in unit tests or headless ticks.
    */
   public advanceByRealMs(deltaRealMs: number): ClockSnapshot {
     if (this.status !== 'playing' || deltaRealMs <= 0) return this.getSnapshot();
     const gen = this.generationId;
+
+    if (this.audioGated && this.activeBeatIndex >= 0 && this.activeBeatIndex < this.beats.length) {
+      const currentBeat = this.beats[this.activeBeatIndex];
+      const nextBeat = this.beats[this.activeBeatIndex + 1];
+      const capMs = nextBeat
+        ? Math.max(currentBeat.startOffsetMs, nextBeat.startOffsetMs - 80)
+        : Math.max(currentBeat.startOffsetMs, this.totalMs - 80);
+      this.elapsedMs = Math.min(capMs, this.elapsedMs + deltaRealMs * this.rate);
+      this.callbacks.onTick?.(this.getSnapshot());
+      return this.getSnapshot();
+    }
+
     this.elapsedMs = Math.min(this.totalMs, this.elapsedMs + deltaRealMs * this.rate);
     this.syncBeatForElapsed(this.elapsedMs, gen);
     if (this.elapsedMs >= this.totalMs && this.totalMs > 0) {

@@ -11,6 +11,7 @@ interface UniversalStageProps {
   highlightTarget: string | null;
   spotlightTarget: string | null;
   laserPos: { x: number; y: number; label?: string } | null;
+  annotations?: Array<{ id: string; text: string; x: number; y: number }>;
 }
 
 export function UniversalStage({
@@ -21,6 +22,7 @@ export function UniversalStage({
   highlightTarget,
   spotlightTarget,
   laserPos,
+  annotations = [],
 }: UniversalStageProps) {
   const laserRef = useRef<SVGGElement>(null);
 
@@ -80,14 +82,32 @@ export function UniversalStage({
         );
       })}
 
+      {annotations.map((ann) => (
+        <g key={ann.id} transform={`translate(${ann.x}, ${ann.y})`}>
+          <rect
+            x={-8}
+            y={-20}
+            width={Math.max(120, ann.text.length * 7.5 + 22)}
+            height={28}
+            rx={8}
+            fill="#FEF3C7"
+            stroke="#D97706"
+            strokeWidth={1.5}
+          />
+          <text x={4} y={-2} fill="#78350F" className="text-[12px] font-semibold">
+            {ann.text}
+          </text>
+        </g>
+      ))}
+
       {laserPos && (
         <g ref={laserRef} style={{ pointerEvents: 'none' }}>
-          <circle cx={0} cy={0} r={14} fill="rgba(225, 29, 72, 0.22)" />
+          <circle cx={0} cy={0} r={16} fill="rgba(225, 29, 72, 0.22)" />
           <circle cx={0} cy={0} r={5} fill="#E11D48" />
           {laserPos.label && (
             <g transform="translate(14, -18)">
-              <rect width={Math.max(80, laserPos.label.length * 8 + 16)} height={24} rx={6} fill="#0F172A" />
-              <text x={8} y={16} fill="#FFFFFF" className="text-[11px] font-semibold">
+              <rect width={Math.max(88, laserPos.label.length * 8 + 18)} height={26} rx={6} fill="#0F172A" />
+              <text x={9} y={17} fill="#FFFFFF" className="text-[11px] font-semibold">
                 {laserPos.label}
               </text>
             </g>

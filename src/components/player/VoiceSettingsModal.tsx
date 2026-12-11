@@ -8,6 +8,7 @@ interface VoiceSettingsModalProps {
   currentStepIndex: number;
   onVoiceChange: (v: TtsVoiceId) => void;
   onRateChange: (r: number) => void;
+  onTestVoice: () => void;
   onJumpStep: (idx: number) => void;
   onClose: () => void;
 }
@@ -19,6 +20,7 @@ export function VoiceSettingsModal({
   currentStepIndex,
   onVoiceChange,
   onRateChange,
+  onTestVoice,
   onJumpStep,
   onClose,
 }: VoiceSettingsModalProps) {
@@ -37,8 +39,17 @@ export function VoiceSettingsModal({
         </div>
 
         <div className="space-y-2">
-          <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-            Голос Piper TTS (офлайн)
+          <div className="flex items-center justify-between">
+            <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Голос Piper TTS (офлайн)
+            </div>
+            <button
+              type="button"
+              onClick={onTestVoice}
+              className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-500"
+            >
+              Проверить звук
+            </button>
           </div>
           <div className="grid grid-cols-2 gap-2">
             {(

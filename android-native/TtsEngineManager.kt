@@ -32,7 +32,7 @@ class TtsEngineManager(
                 ensureLoaded(voiceId)
                 onDone(Result.success(Unit))
             } catch (e: Exception) {
-                Vs25Logger.log(context, "ERROR", "TTS", "Preload failed", e.message ?: "")
+                Vs25Logger.log(context, "ERROR", "TTS", "Preload failed", e.stackTraceToString())
                 onDone(Result.failure(e))
             }
         }
@@ -43,16 +43,30 @@ class TtsEngineManager(
         stopTrackOnly()
 
         executor.execute {
-            if (activeGenId.get() != genId) return@execute
+            if (activeGenId.get() != genId) {
+                onEvent("cancelled", genId, voiceId, null, null)
+                return@execute
+            }
+
+            var track: AudioTrack? = null
             try {
                 ensureLoaded(voiceId)
-                val engine = tts ?: return@execute
+                val engine = tts ?: throw IllegalStateException("OfflineTts is null")
                 val sr = engine.sampleRate()
+                val phonemes = phonemize(text)
+                if (phonemes.isEmpty()) {
+                    throw IllegalStateException("Phonemizer returned 0 sentences for text")
+                }
+                if (activeGenId.get() != genId) {
+                    onEvent("cancelled", genId, voiceId, null, null)
+                    return@execute
+                }
 
                 val minBuf = AudioTrack.getMinBufferSize(
                     sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT
                 )
-                val track = AudioTrack(
+                val bufBytes = (minBuf.coerceAtLeast(8192)) * 4
+                track = AudioTrack(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
@@ -62,7 +76,7 @@ class TtsEngineManager(
                         .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build(),
-                    minBuf.coerceAtLeast(4096),
+                    bufBytes,
                     AudioTrack.MODE_STREAM,
                     AudioManager.AUDIO_SESSION_ID_GENERATE
                 )
@@ -70,34 +84,78 @@ class TtsEngineManager(
                 track.play()
                 onEvent("started", genId, voiceId, null, null)
 
-                val phonemes = phonemize(text)
                 val cfg = GenerationConfig(
                     sid = 0,
                     speed = speed.coerceIn(0.7f, 1.5f),
                     phonemeCodepoints = phonemes
                 )
 
-                val audio = engine.generateWithConfigAndCallback(text, cfg) { samples ->
-                    if (activeGenId.get() != genId) 0 else {
-                        track.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
-                        1
+                var totalFramesWritten = 0L
+                val audio = engine.generateWithConfigAndCallback("", cfg) { samples ->
+                    if (activeGenId.get() != genId) {
+                        0
+                    } else {
+                        var offset = 0
+                        while (offset < samples.size && activeGenId.get() == genId) {
+                            val written = track.write(
+                                samples,
+                                offset,
+                                samples.size - offset,
+                                AudioTrack.WRITE_BLOCKING
+                            )
+                            if (written <= 0) break
+                            offset += written
+                            totalFramesWritten += written
+                        }
+                        if (activeGenId.get() == genId) 1 else 0
                     }
                 }
 
-                if (activeGenId.get() == genId) {
-                    val durMs = ((audio.samples.size.toDouble() / sr) * 1000.0).toLong()
+                val finalFrames = totalFramesWritten.coerceAtLeast(audio.samples.size.toLong())
+                if (activeGenId.get() != genId) {
+                    releaseTrack(track)
+                    onEvent("cancelled", genId, voiceId, null, null)
+                    return@execute
+                }
+
+                if (finalFrames <= 0L) {
+                    releaseTrack(track)
+                    val msg = "Sherpa-ONNX returned 0 audio frames"
+                    Vs25Logger.log(context, "ERROR", "TTS", msg, text.take(60))
+                    onEvent("error", genId, voiceId, null, msg)
+                    return@execute
+                }
+
+                val durMs = ((finalFrames.toDouble() / sr) * 1000.0).toLong()
+                Vs25Logger.log(context, "INFO", "TTS", "Generated speech frames=$finalFrames sr=$sr durMs=$durMs")
+
+                // Drain MODE_STREAM buffer before releasing so the end of the phrase is not cut off
+                try {
                     track.stop()
-                    track.release()
-                    if (currentTrack === track) currentTrack = null
+                } catch (_: Exception) {
+                }
+
+                val waitDeadline = System.currentTimeMillis() + durMs + 1500L
+                while (activeGenId.get() == genId && System.currentTimeMillis() < waitDeadline) {
+                    val head = try {
+                        track.playbackHeadPosition.toLong()
+                    } catch (_: Exception) {
+                        finalFrames
+                    }
+                    if (head >= finalFrames) break
+                    Thread.sleep(25)
+                }
+
+                releaseTrack(track)
+                if (activeGenId.get() == genId) {
                     onEvent("completed", genId, voiceId, durMs, null)
                 } else {
-                    track.release()
-                    if (currentTrack === track) currentTrack = null
                     onEvent("cancelled", genId, voiceId, null, null)
                 }
             } catch (e: Exception) {
-                Vs25Logger.log(context, "ERROR", "TTS", "Speak error", e.message ?: "")
-                onEvent("error", genId, voiceId, null, e.message)
+                releaseTrack(track)
+                Vs25Logger.log(context, "ERROR", "TTS", "Speak error", e.stackTraceToString())
+                onEvent("error", genId, voiceId, null, e.message ?: "TTS error")
             }
         }
     }
@@ -120,6 +178,7 @@ class TtsEngineManager(
         if (!phonemizerReady) {
             piperPhonemizeInitialize(context.applicationContext)
             phonemizerReady = true
+            Vs25Logger.log(context, "INFO", "TTS", "piperPhonemizeInitialize OK")
         }
         if (tts != null && activeVoiceId == voiceId) return
 
@@ -131,13 +190,21 @@ class TtsEngineManager(
         }
         val cfg = getOfflineTtsConfig(modelDir = dir, modelName = model)
             ?: throw IllegalStateException("Invalid OfflineTtsConfig for $voiceId")
-        tts = OfflineTts(assetManager = context.assets, config = cfg)
+        val engine = OfflineTts(assetManager = context.assets, config = cfg)
+        tts = engine
         activeVoiceId = voiceId
-        Vs25Logger.log(context, "INFO", "TTS", "Loaded Piper voice", voiceId)
+        Vs25Logger.log(
+            context,
+            "INFO",
+            "TTS",
+            "Loaded Piper voice=$voiceId sr=${engine.sampleRate()} lang=${engine.lang()}"
+        )
     }
 
     private fun phonemize(text: String): Array<IntArray> {
-        val res = piperPhonemizeText(text, "ru") ?: throw RuntimeException("piperPhonemizeText failed")
+        val modelLang = tts?.lang()?.takeIf { it.isNotBlank() } ?: "ru"
+        val res = piperPhonemizeText(text, modelLang)
+            ?: throw RuntimeException("piperPhonemizeText failed for lang=$modelLang")
         return try {
             Array(res.numSentences) { i -> res.getPhonemes(i) }
         } finally {
@@ -151,6 +218,15 @@ class TtsEngineManager(
         try {
             track.pause()
             track.flush()
+            track.release()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun releaseTrack(track: AudioTrack?) {
+        if (track == null) return
+        if (currentTrack === track) currentTrack = null
+        try {
             track.release()
         } catch (_: Exception) {
         }

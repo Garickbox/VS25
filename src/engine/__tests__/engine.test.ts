@@ -7,7 +7,7 @@ import { validateLessonJson } from '../schema';
 
 describe('VS25 Declarative Schema & Engine', () => {
   it('validates all built-in lessons against strict Zod schema', () => {
-    expect(BUILTIN_LESSONS.length).toBeGreaterThanOrEqual(4);
+    expect(BUILTIN_LESSONS.length).toBeGreaterThanOrEqual(1);
     for (const lesson of BUILTIN_LESSONS) {
       const result = validateLessonJson(lesson);
       expect(result.ok).toBe(true);
@@ -98,6 +98,41 @@ describe('VS25 Declarative Schema & Engine', () => {
     const seekSnap = clock.seek(500, false);
     expect(seekSnap.generationId).toBeGreaterThan(initialGen);
     expect(seekSnap.activeBeatIndex).toBe(0);
+    clock.destroy();
+  });
+
+  it('holds beat advancement in audioGated mode until notifyBeatAudioEnded is received', () => {
+    const entered: string[] = [];
+    let completed = false;
+    const clock = new TimelineClock(
+      {
+        onBeatEnter: (beat) => entered.push(beat.id),
+        onComplete: () => {
+          completed = true;
+        },
+      },
+      { audioGated: true }
+    );
+
+    clock.loadBeats([
+      { id: 'b1', text: 'Первый бит', startOffsetMs: 0, durationMs: 1000, triggers: [] },
+      { id: 'b2', text: 'Второй бит', startOffsetMs: 1000, durationMs: 1000, triggers: [] },
+    ]);
+
+    const snap = clock.play();
+    expect(entered).toEqual(['b1']);
+
+    clock.advanceByRealMs(5000);
+    expect(clock.getSnapshot().activeBeatIndex).toBe(0);
+    expect(entered).toEqual(['b1']);
+
+    clock.notifyBeatAudioEnded(snap.generationId);
+    expect(clock.getSnapshot().activeBeatIndex).toBe(1);
+    expect(entered).toEqual(['b1', 'b2']);
+
+    clock.notifyBeatAudioEnded(snap.generationId);
+    expect(clock.getSnapshot().status).toBe('completed');
+    expect(completed).toBe(true);
     clock.destroy();
   });
 

@@ -1,5 +1,12 @@
 import type { SceneAction } from './elements';
 
+export interface StageAnnotation {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+}
+
 export interface StagePlaybackState {
   simParams: Record<string, string | number | boolean>;
   revealedFormulas: string[];
@@ -9,6 +16,7 @@ export interface StagePlaybackState {
   highlightTarget: string | null;
   spotlightTarget: string | null;
   laserPos: { x: number; y: number; label?: string } | null;
+  annotations: StageAnnotation[];
 }
 
 export function createInitialStageState(
@@ -23,6 +31,7 @@ export function createInitialStageState(
     highlightTarget: null,
     spotlightTarget: null,
     laserPos: null,
+    annotations: [],
   };
 }
 
@@ -65,6 +74,7 @@ export function applySceneActions(
         highlightTarget: null,
         spotlightTarget: null,
         laserPos: null,
+        annotations: [],
       };
     } else if (action.type === 'highlight') {
       next = { ...next, highlightTarget: action.targetId };
@@ -72,6 +82,15 @@ export function applySceneActions(
       next = { ...next, spotlightTarget: action.targetId };
     } else if (action.type === 'laserPoint') {
       next = { ...next, laserPos: { x: action.x, y: action.y, label: action.label } };
+    } else if (action.type === 'annotate') {
+      const id = action.targetId ?? `ann-${next.annotations.length}`;
+      next = {
+        ...next,
+        annotations: [
+          ...next.annotations.filter((a) => a.id !== id),
+          { id, text: action.text, x: action.x, y: action.y },
+        ],
+      };
     }
   }
   return next;

@@ -1,14 +1,16 @@
 import { useEffect } from 'react';
-import { BarChart3, BookOpen, Moon, RefreshCw, ShieldCheck, Sun, Terminal } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { BarChart3, BookOpen, Moon, RefreshCw, ShieldCheck, Sun } from 'lucide-react';
 import { computeLessonSummary } from './engine/grader';
 import { SUBJECT_LABELS } from './engine/schema';
 import { CatalogView } from './components/CatalogView';
 import { LessonPlayer } from './components/LessonPlayer';
+import { PreviewLauncher } from './components/PreviewLauncher';
 import { TeacherWorkspace } from './components/TeacherWorkspace';
-import { TermuxInstallView } from './components/TermuxInstallView';
 import { useAppStore } from './store/useAppStore';
 
 export default function App() {
+  const isNative = Capacitor.isNativePlatform();
   const init = useAppStore((s) => s.init);
   const view = useAppStore((s) => s.view);
   const setView = useAppStore((s) => s.setView);
@@ -24,8 +26,14 @@ export default function App() {
   const clearNotice = useAppStore((s) => s.clearNotice);
 
   useEffect(() => {
-    void init();
-  }, [init]);
+    if (isNative) {
+      void init();
+    }
+  }, [init, isNative]);
+
+  if (!isNative) {
+    return <PreviewLauncher />;
+  }
 
   const activeLesson = lessons.find((l) => l.id === activeLessonId);
   if (view === 'player' && activeLesson) {
@@ -66,17 +74,6 @@ export default function App() {
               }`}
             >
               Прогресс
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('termux')}
-              className={`whitespace-nowrap shrink-0 transition-colors ${
-                view === 'termux'
-                  ? 'text-slate-900 dark:text-slate-100 underline underline-offset-4'
-                  : 'hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              Termux / APK
             </button>
             <button
               type="button"
@@ -130,7 +127,6 @@ export default function App() {
         )}
 
         {view === 'catalog' && <CatalogView />}
-        {view === 'termux' && <TermuxInstallView />}
         {view === 'teacher' && <TeacherWorkspace />}
 
         {view === 'progress' && (
@@ -194,7 +190,7 @@ export default function App() {
       </main>
 
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md pb-safe">
-        <div className="grid grid-cols-4 h-14">
+        <div className="grid grid-cols-3 h-14">
           <button
             type="button"
             onClick={() => setView('catalog')}
@@ -214,16 +210,6 @@ export default function App() {
           >
             <BarChart3 className="h-5 w-5" />
             <span>Прогресс</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setView('termux')}
-            className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-              view === 'termux' ? 'text-sky-600 dark:text-sky-400' : 'text-slate-500'
-            }`}
-          >
-            <Terminal className="h-5 w-5" />
-            <span>Termux</span>
           </button>
           <button
             type="button"

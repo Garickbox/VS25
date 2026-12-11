@@ -13,7 +13,7 @@ import {
 import { syncLessonsFromGithub } from '../services/githubSync';
 import type { TtsVoiceId } from '../services/nativeBridge';
 
-export type AppView = 'catalog' | 'progress' | 'termux' | 'teacher' | 'player';
+export type AppView = 'catalog' | 'progress' | 'teacher' | 'player';
 
 interface VS25Store {
   initialized: boolean;

@@ -15,7 +15,7 @@ import {
 import { applySceneActions, createInitialStageState } from '../engine/actionExecutor';
 import { TimelineClock, type ClockSnapshot } from '../engine/clock';
 import { computeLessonSummary, type GradeResult } from '../engine/grader';
-import { SUBJECT_LABELS, type Lesson } from '../engine/schema';
+import { SUBJECT_LABELS, type Lesson, type LessonStep } from '../engine/schema';
 import { exportLessonSummaryPng } from '../services/backupService';
 import { logger } from '../services/logger';
 import { ttsService } from '../services/ttsService';
@@ -28,6 +28,14 @@ import { SceneStage } from './scenes/SceneStage';
 interface LessonPlayerProps {
   lesson: Lesson;
   onExit: () => void;
+}
+
+function buildStageUpToBeat(step: LessonStep, upToIndex: number) {
+  let state = createInitialStageState(step.scene.initialParams);
+  for (let i = 0; i <= upToIndex && i < step.beats.length; i += 1) {
+    state = applySceneActions(state, step.beats[i].triggers);
+  }
+  return state;
 }
 
 export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
@@ -52,6 +60,8 @@ export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
     createInitialStageState(step.scene.initialParams)
   );
   const [autoPlayFlow, setAutoPlayFlow] = useState(false);
+  const [ttsStatus, setTtsStatus] = useState<'ready' | 'warming' | 'speaking' | 'error'>('ready');
+  const [ttsError, setTtsError] = useState<string | null>(null);
 
   const [clockSnap, setClockSnap] = useState<ClockSnapshot>({
     status: 'idle',
@@ -78,31 +88,58 @@ export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
   stepRef.current = step;
 
   useEffect(() => {
-    const clock = new TimelineClock({
-      onTick: (snap) => setClockSnap(snap),
-      onBeatEnter: (beat, _idx, genId) => {
-        setStageState((prev) => applySceneActions(prev, beat.triggers));
-        void ttsService.speak(beat.text, voiceRef.current, rateRef.current, genId);
+    void ttsService.warmup(voiceRef.current);
+  }, []);
+
+  useEffect(() => {
+    const clock = new TimelineClock(
+      {
+        onTick: (snap) => setClockSnap(snap),
+        onBeatEnter: (beat, idx, genId) => {
+          const curStep = stepRef.current;
+          setStageState(buildStageUpToBeat(curStep, idx));
+          setTtsStatus('speaking');
+          setTtsError(null);
+
+          void ttsService
+            .speakAndAwait(beat.text, voiceRef.current, rateRef.current, genId, beat.durationMs)
+            .then((outcome) => {
+              if (outcome.status === 'cancelled') return;
+              if (outcome.status === 'error') {
+                setTtsStatus('error');
+                setTtsError(outcome.message ?? 'Ошибка озвучки');
+              } else {
+                setTtsStatus('ready');
+              }
+
+              const pauseAfterMs = outcome.status === 'completed' ? 320 : 0;
+              window.setTimeout(() => {
+                clock.notifyBeatAudioEnded(genId);
+              }, pauseAfterMs);
+            });
+        },
+        onComplete: () => {
+          setTtsStatus('ready');
+          const curStep = stepRef.current;
+          const curIdx = stepIndexRef.current;
+          if (curStep.autoAdvance && !curStep.task && curIdx < lesson.steps.length - 1) {
+            logger.info('Player', 'Auto-advancing to next slide', { from: curStep.id });
+            void saveStepProgress(lesson.id, curIdx, {
+              stepId: curStep.id,
+              completed: true,
+              score: 0,
+              maxScore: 0,
+              attempts: 1,
+            });
+            setAutoPlayFlow(true);
+            window.setTimeout(() => {
+              setStepIndex((i) => Math.min(lesson.steps.length - 1, i + 1));
+            }, 600);
+          }
+        },
       },
-      onComplete: () => {
-        const curStep = stepRef.current;
-        const curIdx = stepIndexRef.current;
-        if (curStep.autoAdvance && !curStep.task && curIdx < lesson.steps.length - 1) {
-          logger.info('Player', 'Auto-advancing to next slide', { from: curStep.id });
-          void saveStepProgress(lesson.id, curIdx, {
-            stepId: curStep.id,
-            completed: true,
-            score: 0,
-            maxScore: 0,
-            attempts: 1,
-          });
-          setAutoPlayFlow(true);
-          window.setTimeout(() => {
-            setStepIndex((i) => Math.min(lesson.steps.length - 1, i + 1));
-          }, 700);
-        }
-      },
-    });
+      { audioGated: true }
+    );
     clockRef.current = clock;
 
     return () => {
@@ -115,6 +152,7 @@ export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
     const currentStep = lesson.steps[stepIndex];
     setStageState(createInitialStageState(currentStep.scene.initialParams));
     setCalcInjectedVal(undefined);
+    setTtsStatus('ready');
     void ttsService.stop();
     void setLastStepIndex(lesson.id, stepIndex);
 
@@ -134,24 +172,47 @@ export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
   const activeBeat =
     clockSnap.activeBeatIndex >= 0 ? step.beats[clockSnap.activeBeatIndex] : step.beats[0];
 
-  const handleTogglePlay = () => {
+  const handleTogglePlay = async () => {
     if (!clockRef.current) return;
     if (clockSnap.status === 'playing') {
       setAutoPlayFlow(false);
       clockRef.current.pause();
-      void ttsService.stop();
+      setTtsStatus('ready');
+      await ttsService.stop();
     } else {
+      setTtsStatus('warming');
+      await ttsService.warmup(voiceRef.current);
       setAutoPlayFlow(true);
       clockRef.current.play();
     }
   };
 
-  const handleRestartStep = () => {
+  const handleRestartStep = async () => {
     if (!clockRef.current) return;
-    void ttsService.stop();
+    await ttsService.stop();
     setStageState(createInitialStageState(step.scene.initialParams));
     clockRef.current.loadBeats(step.beats, settings.speechRate);
     clockRef.current.play();
+  };
+
+  const handleTestVoice = async () => {
+    setTtsStatus('warming');
+    setTtsError(null);
+    await ttsService.warmup(settings.voiceId);
+    setTtsStatus('speaking');
+    const res = await ttsService.speakAndAwait(
+      'Проверка звука. Офлайн-синтезатор речи готов к уроку.',
+      settings.voiceId,
+      settings.speechRate,
+      Date.now(),
+      3200
+    );
+    if (res.status === 'error') {
+      setTtsStatus('error');
+      setTtsError(res.message ?? 'Не удалось воспроизвести звук');
+    } else {
+      setTtsStatus('ready');
+    }
   };
 
   const handleGraded = async (result: GradeResult) => {
@@ -261,6 +322,7 @@ export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
             highlightTarget={stageState.highlightTarget}
             spotlightTarget={stageState.spotlightTarget}
             laserPos={stageState.laserPos}
+            annotations={stageState.annotations}
           />
         </section>
 
@@ -269,16 +331,33 @@ export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
             <div className="flex items-center justify-between gap-3">
               <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                 Озвучка ({settings.voiceId === 'irina' ? 'Ирина' : 'Руслан'} · {settings.speechRate.toFixed(1)}×)
+                {ttsStatus === 'warming' && ' · Загрузка модели...'}
+                {ttsStatus === 'speaking' && ' · Говорит'}
               </div>
-              <button
-                type="button"
-                onClick={() => updateAppSettings({ subtitlesEnabled: !settings.subtitlesEnabled })}
-                className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-              >
-                {settings.subtitlesEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-                <span>{settings.subtitlesEnabled ? 'Субтитры вкл' : 'Скрыты'}</span>
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => void handleTestVoice()}
+                  className="rounded-md border border-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                >
+                  Тест звука
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateAppSettings({ subtitlesEnabled: !settings.subtitlesEnabled })}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                >
+                  {settings.subtitlesEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+                  <span>{settings.subtitlesEnabled ? 'Субтитры вкл' : 'Скрыты'}</span>
+                </button>
+              </div>
             </div>
+
+            {ttsError && (
+              <div className="rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-xs text-red-900 dark:text-red-200">
+                Ошибка TTS: {ttsError}
+              </div>
+            )}
 
             {settings.subtitlesEnabled && activeBeat && (
               <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3.5 text-sm leading-relaxed">
@@ -295,7 +374,10 @@ export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
                   <button
                     key={b.id}
                     type="button"
-                    onClick={() => clockRef.current?.jumpToBeat(idx, true)}
+                    onClick={() => {
+                      setAutoPlayFlow(true);
+                      clockRef.current?.jumpToBeat(idx, true);
+                    }}
                     className={`rounded-md px-2.5 py-1 text-xs font-mono tabular-nums ${
                       clockSnap.activeBeatIndex === idx
                         ? 'bg-sky-600 text-white'
@@ -311,7 +393,7 @@ export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={handleTogglePlay}
+                onClick={() => void handleTogglePlay()}
                 className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 text-sm font-semibold text-white hover:bg-sky-500"
               >
                 {clockSnap.status === 'playing' ? (
@@ -326,7 +408,7 @@ export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
               </button>
               <button
                 type="button"
-                onClick={handleRestartStep}
+                onClick={() => void handleRestartStep()}
                 aria-label="Сначала"
                 className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800"
               >
@@ -397,6 +479,7 @@ export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
           currentStepIndex={stepIndex}
           onVoiceChange={(v) => void setVoice(v)}
           onRateChange={(r) => void setSpeechRate(r)}
+          onTestVoice={() => void handleTestVoice()}
           onJumpStep={(idx) => {
             setAutoPlayFlow(false);
             setStepIndex(idx);

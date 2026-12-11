@@ -16,6 +16,7 @@ interface SceneStageProps {
   highlightTarget: string | null;
   spotlightTarget: string | null;
   laserPos: { x: number; y: number; label?: string } | null;
+  annotations?: Array<{ id: string; text: string; x: number; y: number }>;
 }
 
 export function SceneStage({
@@ -29,6 +30,7 @@ export function SceneStage({
   highlightTarget,
   spotlightTarget,
   laserPos,
+  annotations,
 }: SceneStageProps) {
   return (
     <div className="space-y-5">
@@ -41,6 +43,7 @@ export function SceneStage({
           highlightTarget={highlightTarget}
           spotlightTarget={spotlightTarget}
           laserPos={laserPos}
+          annotations={annotations}
         />
       )}
       {scene.kind === 'nuclear_fission' && (

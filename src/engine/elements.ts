@@ -104,8 +104,10 @@ export const ActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('annotate'),
-    targetId: z.string().min(1),
+    targetId: z.string().min(1).optional(),
     text: z.string().min(1),
+    x: z.number().min(0).max(960).default(480),
+    y: z.number().min(0).max(540).default(60),
   }),
   z.object({
     type: z.literal('setState'),

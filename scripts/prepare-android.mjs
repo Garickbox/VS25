@@ -99,4 +99,8 @@ if (!manifest.includes('android.permission.INTERNET')) {
 fs.writeFileSync(manifestPath, manifest);
 
 run('npx cap sync android');
+const bundledScript = path.join(androidDir, 'app/src/main/assets/public/create_vs25.sh');
+if (fs.existsSync(bundledScript)) {
+  fs.unlinkSync(bundledScript);
+}
 console.log('VS25 Android project prepared cleanly.');
