@@ -1,0 +1,261 @@
+{
+  "schemaVersion": 1,
+  "id": "gravity-apple-to-blackholes",
+  "title": "Гравитация: от яблока до чёрных дыр",
+  "subject": "physics",
+  "grade": 10,
+  "slides": [
+    {
+      "id": "s1-intro",
+      "title": "Гравитация: от яблока до чёрных дыр",
+      "subtitle": "30 минут · физика · 9–11 класс",
+      "background": "stars",
+      "content": {
+        "width": 400, "height": 300,
+        "elements": [
+          {"id": "sun", "kind": "circle", "attrs": {"cx": 200, "cy": 150, "r": 35, "fill": "#fbbf24", "stroke": "#f59e0b", "stroke-width": 2}},
+          {"id": "orbit1", "kind": "circle", "attrs": {"cx": 200, "cy": 150, "r": 80, "fill": "none", "stroke": "#22d3ee", "stroke-width": 1, "opacity": 0.4}},
+          {"id": "orbit2", "kind": "circle", "attrs": {"cx": 200, "cy": 150, "r": 120, "fill": "none", "stroke": "#a78bfa", "stroke-width": 1, "opacity": 0.3}},
+          {"id": "planet1", "kind": "circle", "attrs": {"cx": 280, "cy": 150, "r": 8, "fill": "#22d3ee"}},
+          {"id": "planet2", "kind": "circle", "attrs": {"cx": 200, "cy": 30, "r": 12, "fill": "#a78bfa"}},
+          {"id": "title", "kind": "text", "attrs": {"x": 200, "y": 270, "text": "ГРАВИТАЦИЯ", "fill": "#22d3ee", "font-size": 22, "font-weight": 800, "text-anchor": "middle", "font-family": "system-ui, sans-serif"}},
+          {"id": "subtitle", "kind": "text", "attrs": {"x": 200, "y": 288, "text": "от яблока до чёрных дыр", "fill": "#94a3b8", "font-size": 11, "text-anchor": "middle"}}
+        ]
+      },
+      "actions": [
+        {"type": "speech", "text": "Добро пожаловать в мир гравитации. Сегодня мы пройдём путь от яблока, упавшего на Ньютона, до чёрных дыр, где гравитация побеждает даже свет."},
+        {"type": "ambient_orbit", "targetId": "planet1", "cx": 200, "cy": 150, "rx": 80, "ry": 80, "periodMs": 8000},
+        {"type": "ambient_orbit", "targetId": "planet2", "cx": 200, "cy": 150, "rx": 120, "ry": 120, "periodMs": 14000},
+        {"type": "ambient_twinkle", "targetId": "sun", "baseOpacity": 0.8, "amplitude": 0.2, "periodMs": 2500},
+        {"type": "canvas_glow", "x": 200, "y": 150, "r": 70, "color": "#fbbf24", "intensity": 0.6, "periodMs": 3000}
+      ]
+    },
+    {
+      "id": "s2-apple",
+      "title": "Яблоко Ньютона",
+      "subtitle": "Англия, 1666 год. Чумной год.",
+      "background": "sky",
+      "content": {
+        "width": 400, "height": 300,
+        "elements": [
+          {"id": "ground", "kind": "rect", "attrs": {"x": 0, "y": 250, "width": 400, "height": 50, "fill": "#1e3a1e"}},
+          {"id": "trunk", "kind": "rect", "attrs": {"x": 150, "y": 120, "width": 12, "height": 130, "fill": "#5c3a1e"}},
+          {"id": "crown", "kind": "circle", "attrs": {"cx": 156, "cy": 100, "r": 50, "fill": "#2d5a2d"}},
+          {"id": "apple", "kind": "circle", "attrs": {"cx": 180, "cy": 80, "r": 6, "fill": "#dc2626", "stroke": "#991b1b", "stroke-width": 1}},
+          {"id": "newton-head", "kind": "circle", "attrs": {"cx": 180, "cy": 240, "r": 14, "fill": "#fcd9b6"}},
+          {"id": "newton-body", "kind": "rect", "attrs": {"x": 168, "y": 254, "width": 24, "height": 40, "fill": "#4a5568", "rx": 4}},
+          {"id": "h1", "kind": "text", "attrs": {"x": 200, "y": 30, "text": "ЯБЛОКО НЬЮТОНА", "fill": "#fbbf24", "font-size": 13, "font-weight": 800, "text-anchor": "middle"}}
+        ]
+      },
+      "actions": [
+        {"type": "speech", "text": "Англия, 1666 год. Чумной год. Молодой Исаак Ньютон укрывается в родовом поместье Вулсторп. По легенде, ему на голову падает яблоко."},
+        {"type": "motion_linear", "targetId": "apple", "fromX": 180, "fromY": 80, "toX": 180, "toY": 235, "durationMs": 1500, "loop": false, "blocking": true},
+        {"type": "play_sound", "sound": "thud"},
+        {"type": "canvas_particles", "path": [[180, 240], [160, 235], [200, 235], [180, 225]], "count": 18, "color": "#dc2626", "size": 2.5, "cycleMs": 1400},
+        {"type": "speech", "text": "И Ньютон задал вопрос, изменивший науку: почему яблоко падает вниз, а не вверх?"},
+        {"type": "canvas_glow", "x": 180, "y": 80, "r": 22, "color": "#dc2626", "intensity": 0.5, "periodMs": 2000},
+        {"type": "wb_text", "x": 280, "y": 80, "text": "F = ?", "size": 20, "color": "#fbbf24"}
+      ]
+    },
+    {
+      "id": "s3-law",
+      "title": "Закон всемирного тяготения",
+      "subtitle": "F = G · m₁ · m₂ / r²",
+      "background": "grid",
+      "content": {
+        "width": 400, "height": 300,
+        "elements": [
+          {"id": "m1", "kind": "circle", "attrs": {"cx": 100, "cy": 150, "r": 40, "fill": "#22d3ee", "opacity": 0.8}},
+          {"id": "m2", "kind": "circle", "attrs": {"cx": 300, "cy": 150, "r": 25, "fill": "#a78bfa", "opacity": 0.8}},
+          {"id": "dist-line", "kind": "path", "attrs": {"d": "M 100 150 L 300 150", "stroke": "#fbbf24", "stroke-width": 2, "stroke-dasharray": "5,5", "fill": "none"}},
+          {"id": "r-label", "kind": "text", "attrs": {"x": 200, "y": 145, "text": "r", "fill": "#fbbf24", "font-size": 16, "font-style": "italic", "text-anchor": "middle"}},
+          {"id": "m1-label", "kind": "text", "attrs": {"x": 100, "y": 155, "text": "m₁", "fill": "#0f172a", "font-size": 14, "font-weight": 700, "text-anchor": "middle"}},
+          {"id": "m2-label", "kind": "text", "attrs": {"x": 300, "y": 155, "text": "m₂", "fill": "#0f172a", "font-size": 14, "font-weight": 700, "text-anchor": "middle"}},
+          {"id": "formula", "kind": "text", "attrs": {"x": 200, "y": 240, "text": "F = G · m₁·m₂ / r²", "fill": "#22d3ee", "font-size": 18, "font-weight": 700, "text-anchor": "middle", "font-family": "ui-monospace, monospace"}}
+        ]
+      },
+      "actions": [
+        {"type": "speech", "text": "Сила притяжения между двумя телами прямо пропорциональна произведению их масс и обратно пропорциональна квадрату расстояния между ними."},
+        {"type": "spotlight", "targetId": "formula", "radius": 90},
+        {"type": "highlight", "targetId": "m1", "color": "#22d3ee"},
+        {"type": "highlight", "targetId": "m2", "color": "#a78bfa"},
+        {"type": "wb_draw", "path": "M 130 250 L 270 250", "stroke": "#fbbf24", "width": 3},
+        {"type": "speech", "text": "Гравитационная постоянная G равна шести целым шестидесяти семи сотым на десять в минус одиннадцатой степени. Это очень маленькое число."},
+        {"type": "ambient_pulse", "targetId": "m1", "property": "r", "from": 40, "to": 44, "periodMs": 1500},
+        {"type": "ambient_pulse", "targetId": "m2", "property": "r", "from": 25, "to": 28, "periodMs": 1200},
+        {"type": "laser", "x": 100, "y": 150},
+        {"type": "laser", "x": 300, "y": 150}
+      ]
+    },
+    {
+      "id": "s4-orbits",
+      "title": "Почему планеты не падают?",
+      "subtitle": "Орбита — это свободное падение, которое никогда не заканчивается",
+      "background": "stars",
+      "content": {
+        "width": 400, "height": 300,
+        "elements": [
+          {"id": "sun2", "kind": "circle", "attrs": {"cx": 200, "cy": 150, "r": 25, "fill": "#fbbf24", "stroke": "#f59e0b", "stroke-width": 3}},
+          {"id": "orb-a", "kind": "circle", "attrs": {"cx": 200, "cy": 150, "r": 60, "fill": "none", "stroke": "#22d3ee", "stroke-width": 0.8, "opacity": 0.4}},
+          {"id": "orb-b", "kind": "circle", "attrs": {"cx": 200, "cy": 150, "r": 90, "fill": "none", "stroke": "#a78bfa", "stroke-width": 0.8, "opacity": 0.4}},
+          {"id": "orb-c", "kind": "circle", "attrs": {"cx": 200, "cy": 150, "r": 120, "fill": "none", "stroke": "#f472b6", "stroke-width": 0.8, "opacity": 0.4}},
+          {"id": "p-mercury", "kind": "circle", "attrs": {"cx": 260, "cy": 150, "r": 5, "fill": "#94a3b8"}},
+          {"id": "p-venus", "kind": "circle", "attrs": {"cx": 200, "cy": 60, "r": 7, "fill": "#fbbf24"}},
+          {"id": "p-earth", "kind": "circle", "attrs": {"cx": 110, "cy": 150, "r": 8, "fill": "#22d3ee"}},
+          {"id": "p-mars", "kind": "circle", "attrs": {"cx": 200, "cy": 270, "r": 6, "fill": "#dc2626"}},
+          {"id": "h4", "kind": "text", "attrs": {"x": 200, "y": 20, "text": "ПЛАНЕТЫ НЕ ПАДАЮТ", "fill": "#22d3ee", "font-size": 13, "font-weight": 800, "text-anchor": "middle"}}
+        ]
+      },
+      "actions": [
+        {"type": "speech", "text": "Планеты не падают на Солнце, потому что у них есть поперечная скорость. Они всё время падают, но промахиваются."},
+        {"type": "ambient_orbit", "targetId": "p-mercury", "cx": 200, "cy": 150, "rx": 60, "ry": 60, "periodMs": 5000},
+        {"type": "ambient_orbit", "targetId": "p-venus", "cx": 200, "cy": 150, "rx": 90, "ry": 90, "periodMs": 8000},
+        {"type": "ambient_orbit", "targetId": "p-earth", "cx": 200, "cy": 150, "rx": 90, "ry": 90, "periodMs": 11000},
+        {"type": "ambient_orbit", "targetId": "p-mars", "cx": 200, "cy": 150, "rx": 120, "ry": 120, "periodMs": 16000},
+        {"type": "canvas_wave", "x": 150, "y": 150, "w": 100, "amplitude": 8, "frequency": 3, "color": "#fbbf24", "periodMs": 3000},
+        {"type": "canvas_glow", "x": 200, "y": 150, "r": 50, "color": "#fbbf24", "intensity": 0.5, "periodMs": 2500},
+        {"type": "speech", "text": "Это как бросить мяч так сильно, что он будет лететь вокруг Земли, всё время падая, но не достигая поверхности."},
+        {"type": "ambient_twinkle", "targetId": "p-earth", "baseOpacity": 0.7, "amplitude": 0.3, "periodMs": 1800}
+      ]
+    },
+    {
+      "id": "s5-rocket",
+      "title": "Первая космическая скорость",
+      "subtitle": "7,9 км/с — чтобы выйти на орбиту",
+      "background": "sky",
+      "content": {
+        "width": 400, "height": 300,
+        "elements": [
+          {"id": "earth", "kind": "circle", "attrs": {"cx": 200, "cy": 350, "r": 150, "fill": "#1e40af", "opacity": 0.7}},
+          {"id": "atmo", "kind": "circle", "attrs": {"cx": 200, "cy": 350, "r": 170, "fill": "none", "stroke": "#60a5fa", "stroke-width": 2, "opacity": 0.3}},
+          {"id": "rocket", "kind": "path", "attrs": {"d": "M 200 200 L 208 230 L 192 230 Z", "fill": "#22d3ee", "stroke": "#0ea5e9", "stroke-width": 1}},
+          {"id": "trajectory", "kind": "path", "attrs": {"d": "M 200 200 Q 350 180 340 120", "stroke": "#fbbf24", "stroke-width": 1.5, "stroke-dasharray": "4,4", "fill": "none", "opacity": 0.6}},
+          {"id": "h5", "kind": "text", "attrs": {"x": 200, "y": 30, "text": "7,9 КМ/С", "fill": "#22d3ee", "font-size": 18, "font-weight": 800, "text-anchor": "middle"}},
+          {"id": "h5sub", "kind": "text", "attrs": {"x": 200, "y": 48, "text": "первая космическая", "fill": "#94a3b8", "font-size": 10, "text-anchor": "middle"}}
+        ]
+      },
+      "actions": [
+        {"type": "speech", "text": "Чтобы выйти на орбиту Земли, нужно разогнаться до первой космической скорости — семи целых девяти десятых километра в секунду."},
+        {"type": "play_sound", "sound": "launch"},
+        {"type": "motion_linear", "targetId": "rocket", "fromX": 200, "fromY": 200, "toX": 340, "toY": 120, "durationMs": 3000, "loop": false, "blocking": true},
+        {"type": "ambient_pulse", "targetId": "atmo", "property": "opacity", "from": 0.3, "to": 0.6, "periodMs": 1500},
+        {"type": "canvas_glow", "x": 200, "y": 200, "r": 30, "color": "#22d3ee", "intensity": 0.7, "periodMs": 1000},
+        {"type": "speech", "text": "Меньше — ракета упадёт обратно. Больше — улетит в межпланетное пространство. Точное попадание — орбита."}
+      ]
+    },
+    {
+      "id": "s6-quiz1",
+      "title": "Проверка знаний",
+      "subtitle": "Вопрос 1 из 2",
+      "background": "grid",
+      "content": {
+        "width": 400, "height": 300,
+        "elements": [
+          {"id": "q1-badge", "kind": "circle", "attrs": {"cx": 200, "cy": 60, "r": 30, "fill": "#22d3ee", "opacity": 0.15}},
+          {"id": "q1-mark", "kind": "text", "attrs": {"x": 200, "y": 70, "text": "?", "fill": "#22d3ee", "font-size": 32, "font-weight": 800, "text-anchor": "middle"}}
+        ]
+      },
+      "actions": [
+        {"type": "speech", "text": "Проверим, как вы усвоили материал."},
+        {"type": "wait_user", "prompt": "Почему планеты не падают на Солнце?", "blocking": true, "quiz": {"question": "Выберите правильный ответ", "options": [{"text": "Они находятся в невесомости", "correct": false}, {"text": "Они движутся с поперечной скоростью и постоянно промахиваются", "correct": true}, {"text": "Солнце их отталкивает", "correct": false}, {"text": "Они привязаны невидимыми нитями", "correct": false}], "hint": "Вспомните аналогию с мячом, который бросили очень сильно.", "explanation": "Планеты движутся с большой поперечной скоростью, поэтому они непрерывно падают на Солнце, но промахиваются."}}
+      ]
+    },
+    {
+      "id": "s7-tides",
+      "title": "Приливы и отливы",
+      "subtitle": "Гравитация Луны деформирует океан",
+      "background": "sky",
+      "content": {
+        "width": 400, "height": 300,
+        "elements": [
+          {"id": "earth-t", "kind": "circle", "attrs": {"cx": 200, "cy": 200, "r": 50, "fill": "#1e40af"}},
+          {"id": "ocean", "kind": "path", "attrs": {"d": "M 100 200 Q 150 185 200 200 Q 250 215 300 200", "stroke": "#22d3ee", "stroke-width": 4, "fill": "none", "opacity": 0.8}},
+          {"id": "moon", "kind": "circle", "attrs": {"cx": 320, "cy": 100, "r": 14, "fill": "#e2e8f0", "stroke": "#94a3b8", "stroke-width": 1}},
+          {"id": "tide-arrow-r", "kind": "path", "attrs": {"d": "M 260 200 L 290 200 L 285 195 M 290 200 L 285 205", "stroke": "#f472b6", "stroke-width": 2, "fill": "none"}},
+          {"id": "tide-arrow-l", "kind": "path", "attrs": {"d": "M 140 200 L 110 200 L 115 195 M 110 200 L 115 205", "stroke": "#f472b6", "stroke-width": 2, "fill": "none"}},
+          {"id": "h7", "kind": "text", "attrs": {"x": 200, "y": 30, "text": "ПРИЛИВЫ", "fill": "#22d3ee", "font-size": 16, "font-weight": 800, "text-anchor": "middle"}}
+        ]
+      },
+      "actions": [
+        {"type": "speech", "text": "Луна притягивает воду в океанах сильнее, чем сушу. Поэтому океан вытягивается в сторону Луны — это прилив."},
+        {"type": "canvas_wave", "x": 100, "y": 200, "w": 200, "amplitude": 6, "frequency": 2, "color": "#22d3ee", "periodMs": 2500},
+        {"type": "ambient_orbit", "targetId": "moon", "cx": 200, "cy": 200, "rx": 130, "ry": 130, "periodMs": 20000},
+        {"type": "ambient_pulse", "targetId": "ocean", "property": "opacity", "from": 0.8, "to": 1, "periodMs": 1200},
+        {"type": "wb_shape", "shape": "line", "params": {"x1": 100, "y1": 220, "x2": 300, "y2": 220}, "stroke": "#fbbf24", "fill": "none"},
+        {"type": "wb_text", "x": 200, "y": 240, "text": "2 прилива в сутки", "size": 12, "color": "#fbbf24"},
+        {"type": "speech", "text": "Земля вращается, и каждая точка океана дважды в сутки проходит через приливные горбы. Поэтому прилива два в сутки."}
+      ]
+    },
+    {
+      "id": "s8-blackhole",
+      "title": "Чёрные дыры",
+      "subtitle": "Гравитация побеждает свет",
+      "background": "stars",
+      "content": {
+        "width": 400, "height": 300,
+        "elements": [
+          {"id": "hole", "kind": "circle", "attrs": {"cx": 200, "cy": 150, "r": 25, "fill": "#000000", "stroke": "#1e1e1e", "stroke-width": 2}},
+          {"id": "disk1", "kind": "circle", "attrs": {"cx": 200, "cy": 150, "r": 45, "fill": "none", "stroke": "#fbbf24", "stroke-width": 1.5, "opacity": 0.7}},
+          {"id": "disk2", "kind": "circle", "attrs": {"cx": 200, "cy": 150, "r": 60, "fill": "none", "stroke": "#f97316", "stroke-width": 1, "opacity": 0.5}},
+          {"id": "disk3", "kind": "circle", "attrs": {"cx": 200, "cy": 150, "r": 80, "fill": "none", "stroke": "#dc2626", "stroke-width": 0.8, "opacity": 0.3}},
+          {"id": "horizon", "kind": "circle", "attrs": {"cx": 200, "cy": 150, "r": 30, "fill": "none", "stroke": "#fbbf24", "stroke-width": 0.5, "stroke-dasharray": "3,3", "opacity": 0.5}},
+          {"id": "photon", "kind": "circle", "attrs": {"cx": 260, "cy": 150, "r": 3, "fill": "#22d3ee"}},
+          {"id": "h8", "kind": "text", "attrs": {"x": 200, "y": 40, "text": "ГОРИЗОНТ СОБЫТИЙ", "fill": "#fbbf24", "font-size": 11, "font-weight": 800, "text-anchor": "middle"}}
+        ]
+      },
+      "actions": [
+        {"type": "speech", "text": "Чёрная дыра — это область пространства, где гравитация настолько сильна, что её не может покинуть даже свет."},
+        {"type": "canvas_glow", "x": 200, "y": 150, "r": 80, "color": "#fbbf24", "intensity": 0.9, "periodMs": 3000},
+        {"type": "canvas_glow", "x": 200, "y": 150, "r": 60, "color": "#dc2626", "intensity": 0.7, "periodMs": 2000},
+        {"type": "canvas_particles", "path": [[260, 150], [200, 100], [140, 150], [200, 200]], "count": 30, "color": "#fbbf24", "size": 2, "cycleMs": 4000},
+        {"type": "ambient_pulse", "targetId": "disk1", "property": "opacity", "from": 0.7, "to": 0.4, "periodMs": 2000},
+        {"type": "motion_linear", "targetId": "photon", "fromX": 260, "fromY": 150, "toX": 232, "toY": 150, "durationMs": 4000, "loop": true, "blocking": false},
+        {"type": "speech", "text": "Горизонт событий — это граница, за которой нет возврата. Всё, что пересекло её, падает к центру."},
+        {"type": "canvas_wave", "x": 120, "y": 150, "w": 160, "amplitude": 12, "frequency": 4, "color": "#fbbf24", "periodMs": 2500},
+        {"type": "speech", "text": "Чёрные дыры рождаются при коллапсе массивных звёзд. И это самый экстремальный пример гравитации во Вселенной."}
+      ]
+    },
+    {
+      "id": "s9-quiz2",
+      "title": "Проверка знаний",
+      "subtitle": "Вопрос 2 из 2",
+      "background": "grid",
+      "content": {
+        "width": 400, "height": 300,
+        "elements": [
+          {"id": "q2-badge", "kind": "circle", "attrs": {"cx": 200, "cy": 60, "r": 30, "fill": "#a78bfa", "opacity": 0.15}},
+          {"id": "q2-mark", "kind": "text", "attrs": {"x": 200, "y": 70, "text": "?", "fill": "#a78bfa", "font-size": 32, "font-weight": 800, "text-anchor": "middle"}}
+        ]
+      },
+      "actions": [
+        {"type": "speech", "text": "Финальный вопрос."},
+        {"type": "wait_user", "prompt": "Что такое горизонт событий?", "blocking": true, "quiz": {"question": "Выберите правильный ответ", "options": [{"text": "Поверхность чёрной дыры", "correct": false}, {"text": "Граница, за которой даже свет не может вырваться", "correct": true}, {"text": "Место, где рождаются звёзды", "correct": false}, {"text": "Край Вселенной", "correct": false}], "hint": "Что происходит со светом, если он подлетает слишком близко?", "explanation": "Горизонт событий — это граница, после пересечения которой ничто, даже свет, не может покинуть чёрную дыру."}},
+        {"type": "speech", "text": "Отлично! Сегодня мы прошли путь от яблока до чёрных дыр. Гравитация формирует Вселенную."},
+        {"type": "wb_text", "x": 200, "y": 220, "text": "F = G · m₁·m₂ / r²", "size": 14, "color": "#22d3ee"},
+        {"type": "wb_text", "x": 200, "y": 250, "text": "Гравитация правит миром", "size": 12, "color": "#94a3b8"}
+      ]
+    },
+    {
+      "id": "s10-final",
+      "title": "Спасибо за урок!",
+      "subtitle": "Гравитация — это геометрия пространства-времени.",
+      "background": "stars",
+      "content": {
+        "width": 400, "height": 300,
+        "elements": [
+          {"id": "final-sun", "kind": "circle", "attrs": {"cx": 200, "cy": 150, "r": 30, "fill": "#fbbf24"}},
+          {"id": "final-orbit", "kind": "circle", "attrs": {"cx": 200, "cy": 150, "r": 100, "fill": "none", "stroke": "#22d3ee", "stroke-width": 1, "opacity": 0.4}},
+          {"id": "final-planet", "kind": "circle", "attrs": {"cx": 300, "cy": 150, "r": 10, "fill": "#22d3ee"}},
+          {"id": "final-text", "kind": "text", "attrs": {"x": 200, "y": 270, "text": "КОНЕЦ", "fill": "#22d3ee", "font-size": 18, "font-weight": 800, "text-anchor": "middle"}},
+          {"id": "final-sub", "kind": "text", "attrs": {"x": 200, "y": 290, "text": "до следующего урока", "fill": "#94a3b8", "font-size": 10, "text-anchor": "middle"}}
+        ]
+      },
+      "actions": [
+        {"type": "speech", "text": "Спасибо за внимание. Гравитация — это не просто сила. По Эйнштейну, это искривление пространства-времени массивными телами."},
+        {"type": "ambient_orbit", "targetId": "final-planet", "cx": 200, "cy": 150, "rx": 100, "ry": 100, "periodMs": 10000},
+        {"type": "canvas_glow", "x": 200, "y": 150, "r": 60, "color": "#fbbf24", "intensity": 0.8, "periodMs": 2000},
+        {"type": "ambient_twinkle", "targetId": "final-sun", "baseOpacity": 0.7, "amplitude": 0.3, "periodMs": 1500}
+      ]
+    }
+  ]
+}
