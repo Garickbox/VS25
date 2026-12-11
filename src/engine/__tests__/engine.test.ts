@@ -20,8 +20,8 @@ describe('VS25 OpenMAIC engine', () => {
     expect(segs[2].endMs).toBeGreaterThan(segs[0].endMs);
   });
 
-  it('валидирует встроенный example.json', async () => {
-    const mod = await import('../lessons/example.json');
+  it('валидирует встроенный chain-v2.json', async () => {
+    const mod = await import('../lessons/chain-v2.json');
     const lesson = validateLesson(mod.default);
     expect(lesson.slides.length).toBeGreaterThan(0);
     expect(lesson.slides[0].actions.length).toBeGreaterThan(0);
