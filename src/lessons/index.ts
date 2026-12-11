@@ -1,4 +1,5 @@
 import chainV2 from '../engine/lessons/chain-v2.json';
+import gravity from './gravity.json';
 import type { Lesson } from '../engine/core/schema';
 import { listGenerated } from '../services/lessonGenerator';
 
@@ -14,6 +15,7 @@ export interface LessonEntry {
 
 const asLesson = (x: unknown): Lesson => x as unknown as Lesson;
 const ch2 = asLesson(chainV2);
+const grav = asLesson(gravity);
 
 export const LESSON_REGISTRY: LessonEntry[] = [
   {
@@ -24,6 +26,15 @@ export const LESSON_REGISTRY: LessonEntry[] = [
     slidesCount: ch2.slides.length,
     source: 'builtin',
     json: chainV2,
+  },
+  {
+    id: grav.id,
+    title: grav.title,
+    subject: grav.subject,
+    grade: grav.grade,
+    slidesCount: grav.slides.length,
+    source: 'builtin',
+    json: gravity,
   },
 ];
 
