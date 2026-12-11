@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TimelineClock, type ClockSnapshot } from './core/clock';
 import { createStageState, executeAction, animateMotions, animateAmbient } from './core/executor';
 import { validateLesson, type Lesson } from './core/schema';
+import { ttsService } from '../services/ttsService';
 
 interface PlayerProps {
   lessonJson: unknown;
@@ -91,6 +92,7 @@ export function OpenMAICPlayer({ lessonJson, onExit }: PlayerProps) {
     return () => {
       clock.destroy();
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      void ttsService.stop();
     };
   }, [lesson, slideIdx]);
 

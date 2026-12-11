@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { ttsService } from './services/ttsService';
 import { OpenMAICPlayer, validateLesson } from './engine';
 import exampleJson from './engine/lessons/example.json';
 
@@ -8,6 +9,7 @@ const LESSONS = [
 
 export default function App() {
   const [lessonIdx, setLessonIdx] = useState(0);
+  useEffect(() => { void ttsService.warmup('irina'); }, []);
   const [running, setRunning] = useState(false);
 
   const lesson = LESSONS[lessonIdx];

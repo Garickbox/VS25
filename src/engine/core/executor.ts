@@ -1,4 +1,5 @@
 import type { Action } from './schema';
+import { ttsService } from '../../services/ttsService';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -23,15 +24,10 @@ function getAudio(): AudioContext | null {
   return audioCtx;
 }
 
+let speechGenCounter = 1;
 function playSpeech(text: string) {
-  if (!('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'ru-RU';
-  u.rate = 1.25;
-  const ru = speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith('ru'));
-  if (ru) u.voice = ru;
-  speechSynthesis.speak(u);
+  const genId = speechGenCounter++;
+  void ttsService.speakAndAwait(text, 'irina', 1.25, genId, 20000);
 }
 
 function playSound(kind: string) {
