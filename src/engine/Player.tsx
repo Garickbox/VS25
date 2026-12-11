@@ -3,8 +3,8 @@ import { TimelineClock, type ClockSnapshot } from './core/clock';
 import { createStageState, executeAction, animateMotions, animateAmbient } from './core/executor';
 import { validateLesson, type Lesson } from './core/schema';
 import { ttsService } from '../services/ttsService';
-import { renderCanvas } from './core/canvas';
 import { logger } from '../services/logger';
+import { renderCanvas } from './core/canvas';
 
 type Mode = 'student' | 'teacher';
 
@@ -22,7 +22,8 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
   const [error, setError] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
   const [seek, setSeek] = useState(0);
-  const finishedRef = useRef(false);
+  const [fade, setFade] = useState(0);
+  const finishedSlides = useRef<Set<number>>(new Set());
   const onFinishRef = useRef(onFinish);
   onFinishRef.current = onFinish;
   const svgRef = useRef<SVGSVGElement>(null);
@@ -30,11 +31,23 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
   const clockRef = useRef<TimelineClock | null>(null);
   const stageRef = useRef(createStageState());
   const rafRef = useRef<number | null>(null);
+  const goNextRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     try { setLesson(validateLesson(lessonJson)); setError(null); }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   }, [lessonJson]);
+
+  // Переход на следующий слайд (пересоздаётся при смене lesson)
+  goNextRef.current = () => {
+    if (!lesson) return;
+    setSlideIdx((i) => {
+      if (i >= lesson.slides.length - 1) return i;
+      setFade(1);
+      setTimeout(() => setFade(0), 400);
+      return i + 1;
+    });
+  };
 
   useEffect(() => {
     if (!lesson || !svgRef.current) return;
@@ -69,10 +82,13 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
       (s) => {
         setSnap(s);
         setSeek(s.progress);
-        if (s.status === 'ended' && !finishedRef.current) {
-          finishedRef.current = true;
-          if (slideIdx === lesson.slides.length - 1) onFinishRef.current?.(lesson.slides.length, lesson.slides.length);
-          else setTimeout(() => setSlideIdx((i) => Math.min(lesson.slides.length - 1, i + 1)), 800);
+        if (s.status === 'ended' && !finishedSlides.current.has(slideIdx)) {
+          finishedSlides.current.add(slideIdx);
+          if (slideIdx === lesson.slides.length - 1) {
+            onFinishRef.current?.(lesson.slides.length, lesson.slides.length);
+          } else {
+            setTimeout(() => goNextRef.current(), 600);
+          }
         }
       },
       (seg) => {
@@ -117,9 +133,11 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
   };
 
   const restart = () => {
-    finishedRef.current = false;
+    finishedSlides.current.clear();
     setSlideIdx(0);
     setPaused(false);
+    setFade(1);
+    setTimeout(() => setFade(0), 400);
     void ttsService.stop();
   };
 
@@ -147,7 +165,8 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
 
       <div style={{ flex: 1, position: 'relative', overflow: 'hidden', minHeight: 0 }}>
         <svg ref={svgRef} viewBox={`0 0 ${slide.content.width} ${slide.content.height}`} preserveAspectRatio="xMidYMid meet" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
-        <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', aspectRatio: '4 / 3', objectFit: 'contain' }} />
+        <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', inset: 0, background: '#050818', opacity: fade, transition: 'opacity 380ms ease', pointerEvents: 'none' }} />
         {paused && (<div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(5,8,24,.5)', backdropFilter: 'blur(2px)' }}><div style={{ fontSize: 64, opacity: .9 }}>⏸</div></div>)}
       </div>
 
@@ -159,7 +178,7 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
           {!isStudent && (<>
             <button data-control disabled={slideIdx === 0} onClick={(e) => { e.stopPropagation(); setSlideIdx((i) => Math.max(0, i - 1)); }} style={{ ...iconBtn, opacity: slideIdx === 0 ? .4 : 1 }}>←</button>
             <button data-control onClick={(e) => { e.stopPropagation(); togglePause(); }} style={iconBtn}>{paused ? '▶' : '⏸'}</button>
-            <button data-control disabled={isLast} onClick={(e) => { e.stopPropagation(); setSlideIdx((i) => Math.min(lesson.slides.length - 1, i + 1)); }} style={{ ...iconBtn, opacity: isLast ? .4 : 1 }}>→</button>
+            <button data-control disabled={isLast} onClick={(e) => { e.stopPropagation(); goNextRef.current(); }} style={{ ...iconBtn, opacity: isLast ? .4 : 1 }}>→</button>
             <div style={{ fontSize: 11, color: '#64748b', marginLeft: 6 }}>Слайд {slideIdx + 1}/{lesson.slides.length}</div>
           </>)}
           {isStudent && (<>
