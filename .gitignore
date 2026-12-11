@@ -11,3 +11,4 @@ android/
 dist/
 node_modules/
 *.apk
+.build/

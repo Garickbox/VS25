@@ -13,41 +13,33 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v7
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-
-      - name: Setup JDK 17
-        uses: actions/setup-java@v6
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
-      - name: Install dependencies & verify TypeScript + Vitest
+      - name: Install & verify
         run: |
           npm install
           npm test
           npm run lint
           npm run build
 
-      - name: Cache Sherpa-ONNX AAR & Piper Russian INT8 models
-        id: tts-cache
-        uses: actions/cache@v6
+      - name: Cache TTS assets
+        uses: actions/cache@v4
         with:
           path: .cache/vs25-tts
           key: vs25-tts-v2.0.4-irina-ruslan-v2
 
-      - name: Download Sherpa-ONNX v2.0.4 & Piper models if cache missed
+      - name: Download Sherpa-ONNX & Piper models
         run: |
           mkdir -p .cache/vs25-tts/models
           AAR=".cache/vs25-tts/sherpa-onnx-static-link-onnxruntime-2.0.4.aar"
@@ -65,58 +57,37 @@ jobs:
             fi
           done
 
-      - name: Prepare Capacitor Android project & copy TTS assets
+      - name: Prepare Android
         run: |
           node scripts/prepare-android.mjs
           cp .cache/vs25-tts/sherpa-onnx-static-link-onnxruntime-2.0.4.aar android/app/libs/
           cp -r .cache/vs25-tts/models/* android/app/src/main/assets/tts/
 
-      - name: Prepare release signing keystore
-        id: keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.VS25_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.VS25_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.VS25_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.VS25_KEY_PASSWORD }}
+      - name: Write fixed keystore
         run: |
           mkdir -p /tmp/signing
-          KS_PATH="/tmp/signing/vs25-release.jks"
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$KS_PATH"
-            echo "VS25_KEYSTORE_PATH=$KS_PATH" >> $GITHUB_ENV
-            echo "VS25_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> $GITHUB_ENV
-            echo "VS25_KEY_ALIAS=$KEY_ALIAS" >> $GITHUB_ENV
-            echo "VS25_KEY_PASSWORD=$KEY_PASSWORD" >> $GITHUB_ENV
-          else
-            echo "No VS25_KEYSTORE_BASE64 secret found; generating deterministic CI release keystore."
-            keytool -genkeypair -v -keystore "$KS_PATH" -storetype PKCS12 \
-              -keyalg RSA -keysize 2048 -validity 10000 -alias vs25 \
-              -storepass vs25release -keypass vs25release \
-              -dname "CN=VS25 School, O=VS25, C=RU"
-            echo "VS25_KEYSTORE_PATH=$KS_PATH" >> $GITHUB_ENV
-            echo "VS25_KEYSTORE_PASSWORD=vs25release" >> $GITHUB_ENV
-            echo "VS25_KEY_ALIAS=vs25" >> $GITHUB_ENV
-            echo "VS25_KEY_PASSWORD=vs25release" >> $GITHUB_ENV
-          fi
+          echo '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' | base64 -d > /tmp/signing/vs25.jks
+          echo "VS25_KEYSTORE_PATH=/tmp/signing/vs25.jks" >> $GITHUB_ENV
+          echo "VS25_KEYSTORE_PASSWORD=vs25pass" >> $GITHUB_ENV
+          echo "VS25_KEY_ALIAS=vs25" >> $GITHUB_ENV
+          echo "VS25_KEY_PASSWORD=vs25pass" >> $GITHUB_ENV
 
-      - name: Build & verify signed Release APK
+      - name: Build signed release APK
         run: |
           cd android
           ./gradlew assembleRelease --no-daemon
           APK="app/build/outputs/apk/release/app-release.apk"
-          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME/build-tools"/* | sort -V | tail -n 1)
-          "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$APK"
+          BT=$(ls -d "$ANDROID_HOME/build-tools"/* | sort -V | tail -n 1)
+          "$BT/apksigner" verify --verbose "$APK"
           cp "$APK" ../VS25-arm64-signed.apk
 
-      - name: Upload signed APK artifact
-        uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v4
         with:
           name: VS25-arm64-signed-apk
           path: VS25-arm64-signed.apk
           retention-days: 30
 
-      - name: Publish signed APK to GitHub Release
-        uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
           name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'VS25 Latest Signed Build' }}
