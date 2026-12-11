@@ -8,6 +8,12 @@ export interface SpeakOutcome {
   message?: string;
 }
 
+export interface VoiceTuningOptions {
+  pitchSemitones?: number;
+  timbre?: number;
+  deHiss?: boolean;
+}
+
 class TtsService {
   private activeGenId = 0;
   private listenerHandle: PluginListenerHandle | null = null;
@@ -15,21 +21,23 @@ class TtsService {
   private pendingResolvers = new Map<number, (outcome: SpeakOutcome) => void>();
   private lastError: string | null = null;
   private loadedVoice: TtsVoiceId | null = null;
+  private loadedDeHiss: boolean | null = null;
 
   public getLastError(): string | null {
     return this.lastError;
   }
 
-  public async warmup(voiceId: TtsVoiceId): Promise<boolean> {
+  public async warmup(voiceId: TtsVoiceId, deHiss = true): Promise<boolean> {
     const native = getNativePlugin();
     if (!native) return true;
     await this.ensureNativeListener();
-    if (this.loadedVoice === voiceId) return true;
+    if (this.loadedVoice === voiceId && this.loadedDeHiss === deHiss) return true;
     try {
-      const res = await native.initTts({ voiceId });
+      const res = await native.initTts({ voiceId, deHiss });
       this.loadedVoice = res.voiceId;
+      this.loadedDeHiss = deHiss;
       this.lastError = null;
-      logger.info('TTS', 'Native Piper voice ready', { voiceId: res.voiceId });
+      logger.info('TTS', 'Native Piper voice ready', { voiceId: res.voiceId, deHiss });
       return true;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -44,10 +52,15 @@ class TtsService {
     voiceId: TtsVoiceId,
     speed: number,
     generationId: number,
-    fallbackDurationMs = 4500
+    fallbackDurationMs = 4500,
+    tuning?: VoiceTuningOptions
   ): Promise<SpeakOutcome> {
     this.activeGenId = generationId;
     this.resolveAllPending('cancelled');
+
+    const pitchSemitones = Math.max(-4, Math.min(4, tuning?.pitchSemitones ?? 0));
+    const timbre = Math.max(-5, Math.min(5, tuning?.timbre ?? 0));
+    const deHiss = tuning?.deHiss ?? true;
 
     const native = getNativePlugin();
     if (native) {
@@ -71,6 +84,9 @@ class TtsService {
             text,
             voiceId,
             speed: Math.max(0.7, Math.min(1.5, speed)),
+            pitchSemitones,
+            timbre,
+            deHiss,
             generationId,
           })
           .catch((err) => {
@@ -121,7 +137,11 @@ class TtsService {
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = 'ru-RU';
         utterance.rate = Math.max(0.7, Math.min(1.5, speed));
-        utterance.pitch = voiceId === 'irina' ? 1.05 : 0.9;
+        const basePitch = voiceId === 'irina' ? 1.05 : 0.9;
+        utterance.pitch = Math.max(
+          0.5,
+          Math.min(2.0, basePitch * Math.pow(2, pitchSemitones / 12))
+        );
 
         const voices = window.speechSynthesis.getVoices();
         const ruVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('ru'));

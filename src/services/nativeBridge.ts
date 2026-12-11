@@ -11,11 +11,14 @@ export interface TtsEventPayload {
 }
 
 export interface VS25NativePlugin {
-  initTts(options: { voiceId: TtsVoiceId }): Promise<{ ready: boolean; voiceId: TtsVoiceId }>;
+  initTts(options: { voiceId: TtsVoiceId; deHiss?: boolean }): Promise<{ ready: boolean; voiceId: TtsVoiceId }>;
   speak(options: {
     text: string;
     voiceId: TtsVoiceId;
     speed: number;
+    pitchSemitones?: number;
+    timbre?: number;
+    deHiss?: boolean;
     generationId: number;
   }): Promise<{ queued: boolean; generationId: number }>;
   stopTts(): Promise<void>;

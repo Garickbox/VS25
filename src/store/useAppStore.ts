@@ -44,6 +44,13 @@ interface VS25Store {
   updateAppSettings: (patch: Partial<Omit<AppSettingsRecord, 'id'>>) => Promise<void>;
   setVoice: (voiceId: TtsVoiceId) => Promise<void>;
   setSpeechRate: (rate: number) => Promise<void>;
+  updateVoiceTuning: (patch: {
+    voiceId?: TtsVoiceId;
+    speechRate?: number;
+    pitchSemitones?: number;
+    timbre?: number;
+    deHiss?: boolean;
+  }) => Promise<void>;
   toggleTheme: () => Promise<void>;
 
   saveLocalLesson: (lesson: Lesson) => Promise<void>;
@@ -178,6 +185,26 @@ export const useAppStore = create<VS25Store>((set, get) => ({
   setSpeechRate: async (rate) => {
     const clamped = Math.max(0.7, Math.min(1.5, Math.round(rate * 100) / 100));
     const updated = await updateSettings({ speechRate: clamped });
+    set({ settings: updated });
+  },
+
+  updateVoiceTuning: async (patch) => {
+    const safePatch: Partial<Omit<AppSettingsRecord, 'id'>> = {};
+    if (patch.voiceId !== undefined) safePatch.voiceId = patch.voiceId;
+    if (patch.speechRate !== undefined) {
+      safePatch.speechRate = Math.max(0.7, Math.min(1.5, Math.round(patch.speechRate * 100) / 100));
+    }
+    if (patch.pitchSemitones !== undefined) {
+      safePatch.pitchSemitones = Math.max(
+        -4,
+        Math.min(4, Math.round(patch.pitchSemitones * 2) / 2)
+      );
+    }
+    if (patch.timbre !== undefined) {
+      safePatch.timbre = Math.max(-5, Math.min(5, Math.round(patch.timbre * 2) / 2));
+    }
+    if (patch.deHiss !== undefined) safePatch.deHiss = patch.deHiss;
+    const updated = await updateSettings(safePatch);
     set({ settings: updated });
   },
 

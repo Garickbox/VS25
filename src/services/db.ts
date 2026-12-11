@@ -22,6 +22,9 @@ export interface AppSettingsRecord {
   studentName: string;
   voiceId: TtsVoiceId;
   speechRate: number;
+  pitchSemitones: number;
+  timbre: number;
+  deHiss: boolean;
   subtitlesEnabled: boolean;
   theme: 'light' | 'dark';
   githubOwner: string;
@@ -38,6 +41,9 @@ export const DEFAULT_SETTINGS: AppSettingsRecord = {
   studentName: 'Ученик',
   voiceId: 'irina',
   speechRate: 1.0,
+  pitchSemitones: 0,
+  timbre: 0,
+  deHiss: true,
   subtitlesEnabled: true,
   theme: 'light',
   githubOwner: 'Garickbox',
@@ -66,7 +72,9 @@ export const db = new VS25Database();
 
 export async function getOrCreateSettings(): Promise<AppSettingsRecord> {
   const existing = await db.settings.get('default');
-  if (existing) return existing;
+  if (existing) {
+    return { ...DEFAULT_SETTINGS, ...existing, id: 'default' };
+  }
   await db.settings.put(DEFAULT_SETTINGS);
   return DEFAULT_SETTINGS;
 }

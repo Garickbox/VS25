@@ -28,7 +28,8 @@ class VS25NativePlugin : Plugin() {
     @PluginMethod
     fun initTts(call: PluginCall) {
         val voiceId = call.getString("voiceId") ?: "irina"
-        ttsManager.preload(voiceId) { res ->
+        val deHiss = call.getBoolean("deHiss") ?: true
+        ttsManager.preload(voiceId, deHiss) { res ->
             if (res.isSuccess) call.resolve(JSObject().put("ready", true).put("voiceId", voiceId))
             else call.reject("TTS init failed", res.exceptionOrNull() as? Exception)
         }
@@ -39,9 +40,12 @@ class VS25NativePlugin : Plugin() {
         val text = call.getString("text") ?: return call.reject("Missing text")
         val voiceId = call.getString("voiceId") ?: "irina"
         val speed = (call.getDouble("speed") ?: 1.0).toFloat()
+        val pitchSemitones = (call.getDouble("pitchSemitones") ?: 0.0).toFloat()
+        val timbre = (call.getDouble("timbre") ?: 0.0).toFloat()
+        val deHiss = call.getBoolean("deHiss") ?: true
         val genId = call.getLong("generationId") ?: System.currentTimeMillis()
         call.resolve(JSObject().put("queued", true).put("generationId", genId))
-        ttsManager.speak(text, voiceId, speed, genId)
+        ttsManager.speak(text, voiceId, speed, pitchSemitones, timbre, deHiss, genId)
     }
 
     @PluginMethod

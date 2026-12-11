@@ -45,6 +45,7 @@ export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
   const setLastStepIndex = useAppStore((s) => s.setLastStepIndex);
   const setVoice = useAppStore((s) => s.setVoice);
   const setSpeechRate = useAppStore((s) => s.setSpeechRate);
+  const updateVoiceTuning = useAppStore((s) => s.updateVoiceTuning);
   const updateAppSettings = useAppStore((s) => s.updateAppSettings);
 
   const savedProgress = progressMap[lesson.id];
@@ -79,16 +80,22 @@ export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
   const clockRef = useRef<TimelineClock | null>(null);
   const voiceRef = useRef(settings.voiceId);
   const rateRef = useRef(settings.speechRate);
+  const pitchRef = useRef(settings.pitchSemitones);
+  const timbreRef = useRef(settings.timbre);
+  const deHissRef = useRef(settings.deHiss);
   const stepIndexRef = useRef(stepIndex);
   const stepRef = useRef(step);
 
   voiceRef.current = settings.voiceId;
   rateRef.current = settings.speechRate;
+  pitchRef.current = settings.pitchSemitones;
+  timbreRef.current = settings.timbre;
+  deHissRef.current = settings.deHiss;
   stepIndexRef.current = stepIndex;
   stepRef.current = step;
 
   useEffect(() => {
-    void ttsService.warmup(voiceRef.current);
+    void ttsService.warmup(voiceRef.current, deHissRef.current);
   }, []);
 
   useEffect(() => {
@@ -102,7 +109,11 @@ export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
           setTtsError(null);
 
           void ttsService
-            .speakAndAwait(beat.text, voiceRef.current, rateRef.current, genId, beat.durationMs)
+            .speakAndAwait(beat.text, voiceRef.current, rateRef.current, genId, beat.durationMs, {
+              pitchSemitones: pitchRef.current,
+              timbre: timbreRef.current,
+              deHiss: deHissRef.current,
+            })
             .then((outcome) => {
               if (outcome.status === 'cancelled') return;
               if (outcome.status === 'error') {
@@ -181,7 +192,7 @@ export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
       await ttsService.stop();
     } else {
       setTtsStatus('warming');
-      await ttsService.warmup(voiceRef.current);
+      await ttsService.warmup(voiceRef.current, deHissRef.current);
       setAutoPlayFlow(true);
       clockRef.current.play();
     }
@@ -198,14 +209,19 @@ export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
   const handleTestVoice = async () => {
     setTtsStatus('warming');
     setTtsError(null);
-    await ttsService.warmup(settings.voiceId);
+    await ttsService.warmup(settings.voiceId, settings.deHiss);
     setTtsStatus('speaking');
     const res = await ttsService.speakAndAwait(
       'Проверка звука. Офлайн-синтезатор речи готов к уроку.',
       settings.voiceId,
       settings.speechRate,
       Date.now(),
-      3200
+      3200,
+      {
+        pitchSemitones: settings.pitchSemitones,
+        timbre: settings.timbre,
+        deHiss: settings.deHiss,
+      }
     );
     if (res.status === 'error') {
       setTtsStatus('error');
@@ -475,10 +491,17 @@ export function LessonPlayer({ lesson, onExit }: LessonPlayerProps) {
         <VoiceSettingsModal
           voiceId={settings.voiceId}
           speechRate={settings.speechRate}
+          pitchSemitones={settings.pitchSemitones}
+          timbre={settings.timbre}
+          deHiss={settings.deHiss}
           steps={lesson.steps}
           currentStepIndex={stepIndex}
           onVoiceChange={(v) => void setVoice(v)}
           onRateChange={(r) => void setSpeechRate(r)}
+          onPitchChange={(p) => void updateVoiceTuning({ pitchSemitones: p })}
+          onTimbreChange={(t) => void updateVoiceTuning({ timbre: t })}
+          onDeHissChange={(enabled) => void updateVoiceTuning({ deHiss: enabled })}
+          onApplyPreset={(preset) => void updateVoiceTuning(preset)}
           onTestVoice={() => void handleTestVoice()}
           onJumpStep={(idx) => {
             setAutoPlayFlow(false);

@@ -14,16 +14,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Setup Node.js 20
-        uses: actions/setup-node@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Setup JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
@@ -42,7 +42,7 @@ jobs:
 
       - name: Cache Sherpa-ONNX AAR & Piper Russian INT8 models
         id: tts-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .cache/vs25-tts
           key: vs25-tts-v2.0.4-irina-ruslan-v2
@@ -88,7 +88,7 @@ jobs:
             echo "VS25_KEY_ALIAS=$KEY_ALIAS" >> $GITHUB_ENV
             echo "VS25_KEY_PASSWORD=$KEY_PASSWORD" >> $GITHUB_ENV
           else
-            echo "No VS25_KEYSTORE_BASE64 secret found; generating deterministic CI release keystore (save as secret for seamless upgrades)."
+            echo "No VS25_KEYSTORE_BASE64 secret found; generating deterministic CI release keystore."
             keytool -genkeypair -v -keystore "$KS_PATH" -storetype PKCS12 \
               -keyalg RSA -keysize 2048 -validity 10000 -alias vs25 \
               -storepass vs25release -keypass vs25release \
@@ -109,14 +109,14 @@ jobs:
           cp "$APK" ../VS25-arm64-signed.apk
 
       - name: Upload signed APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VS25-arm64-signed-apk
           path: VS25-arm64-signed.apk
           retention-days: 30
 
       - name: Publish signed APK to GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
           name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'VS25 Latest Signed Build' }}
