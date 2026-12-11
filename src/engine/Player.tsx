@@ -7,9 +7,11 @@ import { ttsService } from '../services/ttsService';
 interface PlayerProps {
   lessonJson: unknown;
   onExit?: () => void;
+  onFinish?: (slidesCompleted: number, totalSlides: number) => void;
 }
 
-export function OpenMAICPlayer({ lessonJson, onExit }: PlayerProps) {
+export function OpenMAICPlayer({ lessonJson, onExit, onFinish }: PlayerProps) {
+  const finishedRef = useRef(false);
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [slideIdx, setSlideIdx] = useState(0);
   const [snap, setSnap] = useState<ClockSnapshot | null>(null);
@@ -70,7 +72,10 @@ export function OpenMAICPlayer({ lessonJson, onExit }: PlayerProps) {
 
     if (clockRef.current) clockRef.current.destroy();
     const clock = new TimelineClock(
-      (s) => setSnap(s),
+      (s) => {
+        setSnap(s);
+        if (s.status === 'ended' && !finishedRef.current) { finishedRef.current = true; onFinish?.(lesson.slides.length, lesson.slides.length); }
+      },
       (seg) => {
         if (svgRef.current) executeAction(stageRef.current, seg.action, svgRef.current);
       },
