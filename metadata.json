@@ -1,0 +1,6 @@
+{
+  "name": "VS25 — Школьная интерактивная платформа",
+  "description": "Автономное приложение для интерактивных школьных уроков (7–11 классы): декларативный плеер сцен, симуляции, проверка заданий, офлайн-озвучка Sherpa-ONNX и режим учителя.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
