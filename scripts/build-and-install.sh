@@ -29,6 +29,9 @@ if $INIT_ANDROID || [[ ! -d android ]]; then
       TAR_NAME="${VOICE}-int8.tar.bz2"
       curl -fL "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/${TAR_NAME}" -o "/tmp/${TAR_NAME}"
       tar -xjf "/tmp/${TAR_NAME}" -C android/app/src/main/assets/tts/
+      if [[ -d "${TARGET_DIR}-int8" ]]; then
+        mv "${TARGET_DIR}-int8" "${TARGET_DIR}"
+      fi
       rm -rf "${TARGET_DIR}/espeak-ng-data" "/tmp/${TAR_NAME}"
     fi
   done

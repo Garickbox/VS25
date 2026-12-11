@@ -64,17 +64,10 @@ if (!appGradle.includes('abiFilters "arm64-v8a"')) {
   );
 }
 
-if (!appGradle.includes('noCompress "onnx"')) {
-  appGradle = appGradle.replace(
-    'aaptOptions {',
-    `aaptOptions {\n            noCompress "onnx", "bin", "json", "txt"`
-  );
-}
-
-if (!appGradle.includes('compileOptions {')) {
+if (!appGradle.includes('androidResources {')) {
   appGradle = appGradle.replace(
     'buildTypes {',
-    `compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }\n    kotlinOptions {\n        jvmTarget = '17'\n    }\n    signingConfigs {\n        release {\n            def ksPath = System.getenv("VS25_KEYSTORE_PATH")\n            if (ksPath) {\n                storeFile file(ksPath)\n                storePassword System.getenv("VS25_KEYSTORE_PASSWORD")\n                keyAlias System.getenv("VS25_KEY_ALIAS")\n                keyPassword System.getenv("VS25_KEY_PASSWORD")\n            }\n        }\n    }\n    buildTypes {`
+    `androidResources {\n        noCompress += ["onnx", "bin", "json", "txt"]\n    }\n    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }\n    kotlinOptions {\n        jvmTarget = '17'\n    }\n    signingConfigs {\n        release {\n            def ksPath = System.getenv("VS25_KEYSTORE_PATH")\n            if (ksPath) {\n                storeFile file(ksPath)\n                storePassword System.getenv("VS25_KEYSTORE_PASSWORD")\n                keyAlias System.getenv("VS25_KEY_ALIAS")\n                keyPassword System.getenv("VS25_KEY_PASSWORD")\n            }\n        }\n    }\n    buildTypes {`
   );
 }
 

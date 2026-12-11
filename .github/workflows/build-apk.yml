@@ -29,7 +29,9 @@ jobs:
           java-version: 17
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
       - name: Install dependencies & verify TypeScript + Vitest
         run: |
@@ -43,7 +45,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache/vs25-tts
-          key: vs25-tts-v2.0.4-irina-ruslan
+          key: vs25-tts-v2.0.4-irina-ruslan-v2
 
       - name: Download Sherpa-ONNX v2.0.4 & Piper models if cache missed
         run: |
@@ -56,6 +58,9 @@ jobs:
             if [ ! -d ".cache/vs25-tts/models/${VOICE}" ]; then
               curl -fL "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/${VOICE}-int8.tar.bz2" -o "/tmp/${VOICE}.tar.bz2"
               tar -xjf "/tmp/${VOICE}.tar.bz2" -C .cache/vs25-tts/models/
+              if [ -d ".cache/vs25-tts/models/${VOICE}-int8" ]; then
+                mv ".cache/vs25-tts/models/${VOICE}-int8" ".cache/vs25-tts/models/${VOICE}"
+              fi
               rm -rf ".cache/vs25-tts/models/${VOICE}/espeak-ng-data" "/tmp/${VOICE}.tar.bz2"
             fi
           done
