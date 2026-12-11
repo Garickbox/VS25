@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { OpenMAICPlayer } from './engine';
 import type { LessonEntry } from './lessons';
 import { getCurrentProfile, type Profile } from './services/profiles';
@@ -18,6 +18,11 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>(() => (getCurrentProfile() ? 'catalog' : 'profiles'));
   const [running, setRunning] = useState<LessonEntry | null>(null);
 
+  const handleFinish = useCallback((c: number, t: number) => {
+    if (!profile || !running) return;
+    recordAttempt({ profileId: profile.id, lessonId: running.id, slidesCompleted: c, totalSlides: t, completedAt: Date.now() });
+  }, [profile, running]);
+
   useEffect(() => { void ttsService.warmup('irina'); logger.info('App', 'mounted'); }, []);
 
   if (screen === 'profiles' || !profile) return <ProfilesScreen onEnter={(p) => { setProfile(p); setScreen('catalog'); }} />;
@@ -29,7 +34,7 @@ export default function App() {
       lessonJson={running.json}
       mode={profile.role === 'teacher' ? 'teacher' : 'student'}
       onExit={() => { setRunning(null); setScreen('catalog'); }}
-      onFinish={(c, t) => recordAttempt({ profileId: profile.id, lessonId: running.id, slidesCompleted: c, totalSlides: t, completedAt: Date.now() })}
+      onFinish={handleFinish}
     />
   );
 

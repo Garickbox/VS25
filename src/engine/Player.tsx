@@ -22,6 +22,8 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
   const [paused, setPaused] = useState(false);
   const [seek, setSeek] = useState(0);
   const finishedRef = useRef(false);
+  const onFinishRef = useRef(onFinish);
+  onFinishRef.current = onFinish;
   const svgRef = useRef<SVGSVGElement>(null);
   const clockRef = useRef<TimelineClock | null>(null);
   const stageRef = useRef(createStageState());
@@ -67,7 +69,7 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
         setSeek(s.progress);
         if (s.status === 'ended' && !finishedRef.current) {
           finishedRef.current = true;
-          if (slideIdx === lesson.slides.length - 1) onFinish?.(lesson.slides.length, lesson.slides.length);
+          if (slideIdx === lesson.slides.length - 1) onFinishRef.current?.(lesson.slides.length, lesson.slides.length);
           else setTimeout(() => setSlideIdx((i) => Math.min(lesson.slides.length - 1, i + 1)), 800);
         }
       },
@@ -92,7 +94,7 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       void ttsService.stop();
     };
-  }, [lesson, slideIdx, onFinish]);
+  }, [lesson, slideIdx]);
 
   const togglePause = () => {
     if (!clockRef.current) return;

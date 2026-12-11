@@ -31,7 +31,7 @@ export function resolveTimeline(slide: Slide): TimelineSegment[] {
 
 function estimateDuration(a: Action): number {
   switch (a.type) {
-    case 'speech': return Math.max(1800, a.text.split(/\s+/).filter(Boolean).length * 340);
+    case 'speech': return Math.max(2600, a.text.split(/\s+/).filter(Boolean).length * 480 + 600);
     case 'wb_draw': return 800;
     case 'wb_text': return 400;
     case 'wb_shape': return 500;
