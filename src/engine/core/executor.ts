@@ -1,6 +1,6 @@
 import type { Action } from './schema';
 import { createCanvasState, addCanvasAction, type CanvasState } from './canvas';
-import { prefersReducedMotion } from './clock';
+import { prefersReducedMotion, type ActionFireHandle, type SpeechGateOutcome } from './clock';
 import { ttsService } from '../../services/ttsService';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -27,8 +27,19 @@ export interface CameraAnimState {
   ease: EaseKind;
 }
 
+export interface FilterValues {
+  invert: number;
+  hue: number;
+  saturate: number;
+  brightness: number;
+  contrast: number;
+  blur: number;
+  css: string;
+  durationMs: number;
+}
+
 export interface StageCallbacks {
-  onFilter?: (cssFilter: string, durationMs: number) => void;
+  onFilter?: (filter: FilterValues) => void;
   onTransition?: (kind: TransitionKind, durationMs: number, color: string) => void;
   onWaitUser?: (action: Extract<Action, { type: 'wait_user' }>) => void;
   onSpeechCaption?: (text: string) => void;
@@ -39,7 +50,7 @@ export interface StageCallbacks {
 export interface StageState {
   canvas: CanvasState;
   elements: Map<string, SVGGraphicsElement>;
-  ambient: Map<string, { startedAt: number; action: Action }>;
+  ambient: Map<string, { startedAt: number; action: Action; center?: [number, number] }>;
   motions: Map<string, { startedAt: number; action: Action }>;
   camera: CameraAnimState;
   timers: number[];
@@ -93,9 +104,11 @@ function getAudio(): AudioContext | null {
 }
 
 let speechGenCounter = 1;
-function playSpeech(text: string) {
+function playSpeech(text: string): Promise<SpeechGateOutcome> {
   const genId = speechGenCounter++;
-  void ttsService.speakAndAwait(text, 'irina', 1.2, genId, 20000);
+  const words = text.split(/\s+/).filter(Boolean).length;
+  const timeoutMs = Math.max(40000, words * 1100 + 15000);
+  return ttsService.speakAndAwait(text, 'irina', 1.12, genId, timeoutMs);
 }
 
 export function playSound(kind: string) {
@@ -143,7 +156,7 @@ export function executeAction(
   action: Action,
   svg: SVGSVGElement,
   nowMs = 0,
-): void {
+): ActionFireHandle | void {
   const reduced = prefersReducedMotion();
 
   switch (action.type) {
@@ -153,10 +166,17 @@ export function executeAction(
       addCanvasAction(state.canvas, action, nowMs);
       break;
 
-    case 'speech':
-      playSpeech(action.text);
+    case 'speech': {
       state.callbacks.onSpeechCaption?.(action.text);
-      break;
+      const waitForSpeech = playSpeech(action.text);
+      return {
+        waitForSpeech,
+        replaySpeech: () => {
+          state.callbacks.onSpeechCaption?.(action.text);
+          return playSpeech(action.text);
+        },
+      };
+    }
 
     case 'camera': {
       state.camera = {
@@ -189,7 +209,16 @@ export function executeAction(
         action.blur !== 0 ? `blur(${action.blur}px)` : '',
       ].filter(Boolean);
       const css = parts.length > 0 ? parts.join(' ') : 'none';
-      state.callbacks.onFilter?.(css, reduced ? 0 : action.durationMs);
+      state.callbacks.onFilter?.({
+        invert: action.invert,
+        hue: action.hue,
+        saturate: action.saturate,
+        brightness: action.brightness,
+        contrast: action.contrast,
+        blur: action.blur,
+        css,
+        durationMs: reduced ? 0 : action.durationMs,
+      });
       break;
     }
 
@@ -264,8 +293,20 @@ export function executeAction(
       line.setAttribute('stroke-width', '2');
       line.setAttribute('stroke-linecap', 'round');
       line.setAttribute('filter', 'url(#glow-soft)');
+      const dot = document.createElementNS(NS, 'circle');
+      dot.setAttribute('cx', String(action.x));
+      dot.setAttribute('cy', String(action.y));
+      dot.setAttribute('r', '5');
+      dot.setAttribute('fill', '#ef4444');
+      dot.setAttribute('stroke', '#fecaca');
+      dot.setAttribute('stroke-width', '1.5');
+      dot.setAttribute('filter', 'url(#glow-soft)');
       svg.appendChild(line);
-      const tid = window.setTimeout(() => line.remove(), 1800);
+      svg.appendChild(dot);
+      const tid = window.setTimeout(() => {
+        line.remove();
+        dot.remove();
+      }, 1800);
       state.timers.push(tid);
       break;
     }
@@ -324,6 +365,10 @@ export function executeAction(
       t.setAttribute('font-family', 'system-ui, sans-serif');
       t.setAttribute('font-weight', '700');
       t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('stroke', '#050818');
+      t.setAttribute('stroke-width', '3');
+      t.setAttribute('paint-order', 'stroke fill');
+      t.setAttribute('stroke-linejoin', 'round');
       t.setAttribute('data-wb', '1');
       t.textContent = action.text;
       svg.appendChild(t);
@@ -371,9 +416,22 @@ export function executeAction(
 
     case 'ambient_twinkle':
     case 'ambient_pulse':
-    case 'ambient_orbit':
-      state.ambient.set(action.targetId, { startedAt: nowMs, action });
+    case 'ambient_orbit': {
+      let center: [number, number] | undefined;
+      if (action.type === 'ambient_pulse' && action.property === 'scale') {
+        const el = state.elements.get(action.targetId);
+        if (el) {
+          try {
+            const b = el.getBBox();
+            center = [b.x + b.width / 2, b.y + b.height / 2];
+          } catch {
+            center = [200, 150];
+          }
+        }
+      }
+      state.ambient.set(action.targetId, { startedAt: nowMs, action, center });
       break;
+    }
 
     case 'widget_setState':
       window.dispatchEvent(
@@ -427,6 +485,7 @@ export function updateCameraViewBox(
   height: number,
   nowMs: number,
   wrapEl: HTMLElement | null,
+  isWebglSlide = false,
 ): CameraPose {
   const cam = state.camera;
   const t = cam.durationMs <= 0 ? 1 : (nowMs - cam.startedAt) / cam.durationMs;
@@ -441,6 +500,15 @@ export function updateCameraViewBox(
   const fov = cam.from.fov + (cam.to.fov - cam.from.fov) * k;
 
   cam.current = { zoom, panX, panY, panZ, rotate, pitch, fov };
+
+  // On WebGL slides, keep 2D SVG/HUD viewBox crisp and un-cropped while 3D camera moves
+  if (isWebglSlide) {
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    if (wrapEl && wrapEl.style.transform) {
+      wrapEl.style.transform = '';
+    }
+    return cam.current;
+  }
 
   const vw = width / zoom;
   const vh = height / zoom;
@@ -567,7 +635,7 @@ export function animateMotions(state: StageState, svg: SVGSVGElement, nowMs: num
 }
 
 export function animateAmbient(state: StageState, nowMs: number): void {
-  state.ambient.forEach(({ startedAt, action }, targetId) => {
+  state.ambient.forEach(({ startedAt, action, center }, targetId) => {
     const el = state.elements.get(targetId) ?? document.getElementById(targetId);
     if (!el) return;
     const t = nowMs - startedAt;
@@ -578,7 +646,12 @@ export function animateAmbient(state: StageState, nowMs: number): void {
     if (action.type === 'ambient_pulse') {
       const phase = (Math.sin((t / action.periodMs) * Math.PI * 2) + 1) / 2;
       const val = action.from + (action.to - action.from) * phase;
-      el.setAttribute(action.property, String(val));
+      if (action.property === 'scale' && center) {
+        const [cx, cy] = center;
+        el.setAttribute('transform', `translate(${cx} ${cy}) scale(${val.toFixed(3)}) translate(${-cx} ${-cy})`);
+      } else {
+        el.setAttribute(action.property, String(val));
+      }
     }
     if (action.type === 'ambient_orbit') {
       const ang = ((t / action.periodMs) * Math.PI * 2) % (Math.PI * 2);

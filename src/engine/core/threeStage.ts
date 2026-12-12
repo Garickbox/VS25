@@ -44,7 +44,9 @@ interface CameraTween {
   toFov: number;
 }
 
+let cachedSoftwareGl: boolean | null = null;
 function detectSoftwareGl(): boolean {
+  if (cachedSoftwareGl !== null) return cachedSoftwareGl;
   try {
     const c = document.createElement('canvas');
     const gl = c.getContext('webgl2') || c.getContext('webgl');
@@ -53,8 +55,10 @@ function detectSoftwareGl(): boolean {
     const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
     const gpu = String(gl.getParameter(param) ?? '');
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    cachedSoftwareGl = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    return cachedSoftwareGl;
   } catch {
+    cachedSoftwareGl = true;
     return true;
   }
 }
@@ -174,24 +178,28 @@ export class ThreeStageController {
   private camTween: CameraTween;
   private userInteracting = false;
   private paused = false;
+  private active = false;
+  private contextLost = false;
   private virtualElapsedMs = 0;
   private lastPerf = 0;
   private frameId = 0;
   private disposed = false;
   private envTex: THREE.Texture | null = null;
   private resizeObserver: ResizeObserver | null = null;
+  private onContextLostBound: (e: Event) => void;
+  private onContextRestoredBound: () => void;
 
   constructor(private container: HTMLElement, config?: Scene3dConfig) {
     this.isSoftwareGl = detectSoftwareGl();
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.isSoftwareGl,
-      powerPreference: 'high-performance',
+      powerPreference: "high-performance",
       alpha: false,
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.15;
     this.renderer.setPixelRatio(
       this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2),
     );
@@ -201,15 +209,108 @@ export class ThreeStageController {
     const w = Math.max(1, container.clientWidth);
     const h = Math.max(1, container.clientHeight);
     this.renderer.setSize(w, h);
-    this.renderer.domElement.style.display = 'block';
-    this.renderer.domElement.style.width = '100%';
-    this.renderer.domElement.style.height = '100%';
-    container.innerHTML = '';
+    this.renderer.domElement.style.display = "block";
+    this.renderer.domElement.style.width = "100%";
+    this.renderer.domElement.style.height = "100%";
+    container.innerHTML = "";
     container.appendChild(this.renderer.domElement);
 
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color("#040716");
+
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      this.scene.environment = this.envTex;
+      pmrem.dispose();
+    } catch {
+      this.envTex = null;
+    }
+
+    this.camera = new THREE.PerspectiveCamera(this.baseFov, w / h, 0.1, 200);
+    this.camera.position.copy(this.baseCameraPos);
+    this.camera.lookAt(this.baseCameraLook);
+
+    this.camTween = {
+      active: false,
+      startedAt: 0,
+      durationMs: 0,
+      ease: "easeInOutCubic",
+      fromPos: this.baseCameraPos.clone(),
+      toPos: this.baseCameraPos.clone(),
+      fromLook: this.baseCameraLook.clone(),
+      toLook: this.baseCameraLook.clone(),
+      fromFov: this.baseFov,
+      toFov: this.baseFov,
+    };
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.target.copy(this.baseCameraLook);
+    this.controls.enableDamping = !this.isSoftwareGl;
+    this.controls.dampingFactor = 0.06;
+    this.controls.minDistance = 1.8;
+    this.controls.maxDistance = 35;
+    this.controls.addEventListener("start", () => {
+      this.userInteracting = true;
+      this.camTween.active = false;
+    });
+
+    this.onContextLostBound = (e: Event) => {
+      e.preventDefault();
+      this.contextLost = true;
+    };
+    this.onContextRestoredBound = () => {
+      this.contextLost = false;
+      this.handleResize();
+      if (this.active && !this.disposed) {
+        this.renderer.render(this.scene, this.camera);
+        this.startLoop();
+      }
+    };
+    this.renderer.domElement.addEventListener("webglcontextlost", this.onContextLostBound);
+    this.renderer.domElement.addEventListener("webglcontextrestored", this.onContextRestoredBound);
+
+    this.resizeObserver = new ResizeObserver(() => this.handleResize());
+    this.resizeObserver.observe(container);
+
+    if (config) {
+      this.loadScene(config);
+    }
+  }
+
+  public clearScene() {
+    this.scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.InstancedMesh) {
+        obj.geometry.dispose();
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          for (const v of Object.values(m)) {
+            if (v && typeof v === "object" && "isTexture" in v) {
+              (v as THREE.Texture).dispose();
+            }
+          }
+          m.dispose();
+        });
+      } else if (obj instanceof THREE.Sprite) {
+        obj.material.map?.dispose();
+        obj.material.dispose();
+      }
+    });
+    while (this.scene.children.length > 0) {
+      this.scene.remove(this.scene.children[0]);
+    }
+    this.objects.clear();
+    this.propTweens.clear();
+  }
+
+  public loadScene(config?: Scene3dConfig) {
+    if (this.disposed) return;
+    this.stopLoop();
+    this.clearScene();
+
     const cfg: Scene3dConfig = {
-      clearColor: config?.clearColor ?? '#040716',
-      fogColor: config?.fogColor ?? config?.clearColor ?? '#040716',
+      clearColor: config?.clearColor ?? "#040716",
+      fogColor: config?.fogColor ?? config?.clearColor ?? "#040716",
       fogDensity: config?.fogDensity ?? 0.022,
       starfieldCount: config?.starfieldCount ?? 420,
       cameraPos: config?.cameraPos ?? [0, 2.6, 8.5],
@@ -219,19 +320,18 @@ export class ThreeStageController {
       objects: config?.objects ?? [],
     };
 
-    this.scene = new THREE.Scene();
+    this.virtualElapsedMs = 0;
+    this.userInteracting = false;
+    this.paused = false;
+    this.renderer.toneMappingExposure = 1.15;
     this.scene.background = new THREE.Color(cfg.clearColor);
-    if (cfg.fogDensity > 0) {
-      this.scene.fog = new THREE.FogExp2(cfg.fogColor ?? cfg.clearColor, cfg.fogDensity);
-    }
+    this.scene.fog =
+      cfg.fogDensity > 0
+        ? new THREE.FogExp2(cfg.fogColor ?? cfg.clearColor, cfg.fogDensity)
+        : null;
 
-    // Studio environment reflections (required for realistic PBR metals & glass)
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environment = this.envTex;
-    pmrem.dispose();
-
-    // 3-point warm/cool lighting rig
+    // Guaranteed baseline ambient + 3-point warm/cool lighting rig
+    this.scene.add(new THREE.AmbientLight(0xffffff, 0.55));
     const hemi = new THREE.HemisphereLight(0x7dd3fc, 0x0b1024, 0.9);
     this.scene.add(hemi);
 
@@ -249,7 +349,7 @@ export class ThreeStageController {
     }
     this.scene.add(key);
 
-    const rim = new THREE.DirectionalLight(0x38bdf8, 1.0);
+    const rim = new THREE.DirectionalLight(0x38bdf8, 1.05);
     rim.position.set(-7, 4, -6);
     this.scene.add(rim);
 
@@ -257,15 +357,19 @@ export class ThreeStageController {
     this.baseCameraPos.set(cfg.cameraPos[0], cfg.cameraPos[1], cfg.cameraPos[2]);
     this.baseCameraLook.set(cfg.cameraLookAt[0], cfg.cameraLookAt[1], cfg.cameraLookAt[2]);
 
-    this.camera = new THREE.PerspectiveCamera(this.baseFov, w / h, 0.1, 200);
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    this.camera.fov = this.baseFov;
+    this.camera.aspect = w / h;
     this.camera.position.copy(this.baseCameraPos);
     this.camera.lookAt(this.baseCameraLook);
+    this.camera.updateProjectionMatrix();
 
     this.camTween = {
       active: false,
       startedAt: 0,
       durationMs: 0,
-      ease: 'easeInOutCubic',
+      ease: "easeInOutCubic",
       fromPos: this.baseCameraPos.clone(),
       toPos: this.baseCameraPos.clone(),
       fromLook: this.baseCameraLook.clone(),
@@ -274,17 +378,10 @@ export class ThreeStageController {
       toFov: this.baseFov,
     };
 
-    if (cfg.orbitControls) {
-      this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    if (this.controls) {
+      this.controls.enabled = cfg.orbitControls;
       this.controls.target.copy(this.baseCameraLook);
-      this.controls.enableDamping = !this.isSoftwareGl;
-      this.controls.dampingFactor = 0.06;
-      this.controls.minDistance = 1.8;
-      this.controls.maxDistance = 35;
-      this.controls.addEventListener('start', () => {
-        this.userInteracting = true;
-        this.camTween.active = false;
-      });
+      this.controls.update();
     }
 
     if (cfg.starfieldCount > 0) {
@@ -294,12 +391,66 @@ export class ThreeStageController {
     this.buildObjects(cfg.objects);
 
     if (!this.isSoftwareGl) {
-      this.renderer.compile(this.scene, this.camera);
+      try {
+        this.renderer.compile(this.scene, this.camera);
+      } catch {
+        /* fallback safely */
+      }
     }
 
-    this.resizeObserver = new ResizeObserver(() => this.handleResize());
-    this.resizeObserver.observe(container);
+    this.active = true;
+    this.handleResize();
+    if (!this.contextLost) {
+      this.renderer.render(this.scene, this.camera);
+    }
+    requestAnimationFrame(() => {
+      if (!this.disposed && this.active) {
+        this.handleResize();
+      }
+    });
+    this.startLoop();
+  }
 
+  public setActive(active: boolean) {
+    if (this.disposed) return;
+    if (!active) {
+      this.active = false;
+      this.stopLoop();
+      this.clearScene();
+      return;
+    }
+    this.active = true;
+    this.handleResize();
+    this.startLoop();
+  }
+
+  public setExposure(exposure: number) {
+    this.renderer.toneMappingExposure = THREE.MathUtils.clamp(exposure, 0.25, 2.4);
+  }
+
+  public pulseFov(deltaFov: number, durationMs: number) {
+    if (this.userInteracting || prefersReducedMotion()) return;
+    const currentLook = this.controls ? this.controls.target : this.baseCameraLook;
+    this.camTween.fromPos.copy(this.camera.position);
+    this.camTween.toPos.copy(this.camera.position);
+    this.camTween.fromLook.copy(currentLook);
+    this.camTween.toLook.copy(currentLook);
+    this.camTween.fromFov = THREE.MathUtils.clamp(this.baseFov + deltaFov, 25, 95);
+    this.camTween.toFov = this.baseFov;
+    this.camTween.startedAt = this.virtualElapsedMs;
+    this.camTween.durationMs = Math.max(150, durationMs);
+    this.camTween.ease = "easeOutCubic";
+    this.camTween.active = true;
+  }
+
+  private stopLoop() {
+    cancelAnimationFrame(this.frameId);
+    window.clearTimeout(this.frameId);
+    this.frameId = 0;
+  }
+
+  private startLoop() {
+    if (this.frameId || this.disposed || !this.active) return;
     this.lastPerf = performance.now();
     this.tick();
   }
@@ -445,22 +596,20 @@ export class ThreeStageController {
         geo = new THREE.SphereGeometry(spec.radius, 24, 16);
     }
 
-    const usePhysical = spec.clearcoat > 0 || (spec.transmission > 0 && !this.isSoftwareGl);
+    const usePhysical = spec.clearcoat > 0 || spec.transmission > 0;
     const mat = usePhysical
       ? new THREE.MeshPhysicalMaterial({
           color: spec.color,
-          emissive: spec.emissive ?? '#000000',
-          emissiveIntensity: spec.emissive ? spec.emissiveIntensity : 0,
-          roughness: spec.roughness,
+          emissive: spec.emissive ?? (spec.transmission > 0 ? spec.color : '#000000'),
+          emissiveIntensity: spec.emissive ? spec.emissiveIntensity : spec.transmission > 0 ? 0.24 : 0,
+          roughness: Math.min(spec.roughness, spec.transmission > 0 ? 0.08 : spec.roughness),
           metalness: spec.metalness,
-          clearcoat: spec.clearcoat,
-          transmission: this.isSoftwareGl ? 0 : spec.transmission,
-          ior: 1.54,
-          thickness: 1.2,
+          clearcoat: Math.max(spec.clearcoat, spec.transmission > 0 ? 1.0 : 0),
+          clearcoatRoughness: 0.06,
           transparent: spec.opacity < 1 || spec.transmission > 0,
-          opacity: this.isSoftwareGl && spec.transmission > 0 ? 0.38 : spec.opacity,
+          opacity: spec.transmission > 0 ? Math.min(spec.opacity, 0.56) : spec.opacity,
           wireframe: spec.wireframe,
-          side: spec.kind === 'ring' || spec.kind === 'plane' ? THREE.DoubleSide : THREE.FrontSide,
+          side: spec.kind === 'ring' || spec.kind === 'plane' || spec.transmission > 0 ? THREE.DoubleSide : THREE.FrontSide,
         })
       : new THREE.MeshStandardMaterial({
           color: spec.color,
@@ -993,14 +1142,15 @@ export class ThreeStageController {
       new THREE.CylinderGeometry(1.4, 1.4, 2.1, 3, 1),
       new THREE.MeshPhysicalMaterial({
         color: 0xe0f2fe,
-        roughness: 0.05,
-        metalness: 0.05,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.26,
+        roughness: 0.06,
+        metalness: 0.12,
         clearcoat: 1.0,
-        transmission: this.isSoftwareGl ? 0 : 0.92,
-        ior: 1.58,
-        thickness: 1.6,
+        clearcoatRoughness: 0.05,
         transparent: true,
-        opacity: this.isSoftwareGl ? 0.42 : 1,
+        opacity: 0.52,
+        side: THREE.DoubleSide,
       }),
     );
     prism.rotation.y = Math.PI / 6;
@@ -1246,7 +1396,10 @@ export class ThreeStageController {
   }
 
   private tick = () => {
-    if (this.disposed) return;
+    if (this.disposed || !this.active || this.contextLost) {
+      this.frameId = 0;
+      return;
+    }
     const nowPerf = performance.now();
     const rawDtSec = Math.min(0.1, (nowPerf - this.lastPerf) / 1000);
     this.lastPerf = nowPerf;
@@ -1339,32 +1492,15 @@ export class ThreeStageController {
   public dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    cancelAnimationFrame(this.frameId);
-    window.clearTimeout(this.frameId);
+    this.active = false;
+    this.stopLoop();
     this.resizeObserver?.disconnect();
+    this.renderer.domElement.removeEventListener("webglcontextlost", this.onContextLostBound);
+    this.renderer.domElement.removeEventListener("webglcontextrestored", this.onContextRestoredBound);
     this.controls?.dispose();
-
-    this.scene.traverse((obj) => {
-      if (obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.InstancedMesh) {
-        obj.geometry.dispose();
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        mats.forEach((m) => {
-          for (const v of Object.values(m)) {
-            if (v && typeof v === 'object' && 'isTexture' in v) {
-              (v as THREE.Texture).dispose();
-            }
-          }
-          m.dispose();
-        });
-      } else if (obj instanceof THREE.Sprite) {
-        obj.material.map?.dispose();
-        obj.material.dispose();
-      }
-    });
+    this.clearScene();
     this.envTex?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
-    this.objects.clear();
-    this.propTweens.clear();
   }
 }

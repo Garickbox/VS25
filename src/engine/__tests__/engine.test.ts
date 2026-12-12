@@ -1,8 +1,13 @@
-import { describe, it, expect } from 'vitest';
-import { resolveTimeline } from '../core/clock';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { resolveTimeline, TimelineClock, type SpeechGateOutcome } from '../core/clock';
 import { validateLesson, ACTION_TYPES, type Slide } from '../core/schema';
 
 describe('VS25 OpenMAIC engine', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
   it('resolveTimeline сдвигает курсор только на blocking', () => {
     const slide: Slide = {
       id: 's',
@@ -24,15 +29,104 @@ describe('VS25 OpenMAIC engine', () => {
     expect(segs[3].endMs).toBeGreaterThan(segs[0].endMs);
   });
 
-  it('валидирует новый showcase.json со всеми видео- и 3D-экшенами', async () => {
+  it('TimelineClock не обрывает речь и ждёт завершения waitForSpeech перед следующим действием', async () => {
+    let now = 0;
+    const rafQueue: Array<() => void> = [];
+    vi.stubGlobal('performance', { now: () => now });
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+
+    let resolveFirst!: (v: SpeechGateOutcome) => void;
+    let resolveSecond!: (v: SpeechGateOutcome) => void;
+    const firedTypes: string[] = [];
+    const statuses: string[] = [];
+
+    const slide: Slide = {
+      id: 'sync',
+      title: 'sync',
+      background: 'none',
+      content: { width: 400, height: 300, elements: [] },
+      actions: [
+        { type: 'speech', text: 'Первая длинная фраза', blocking: true },
+        { type: 'speech', text: 'Вторая фраза', blocking: true },
+      ],
+    };
+
+    const clock = new TimelineClock(
+      (snap) => statuses.push(snap.status),
+      (seg) => {
+        firedTypes.push(seg.action.type + ':' + (seg.action.type === 'speech' ? seg.action.text : ''));
+        if (firedTypes.length === 1) {
+          return {
+            waitForSpeech: new Promise<SpeechGateOutcome>((r) => {
+              resolveFirst = r;
+            }),
+          };
+        }
+        return {
+          waitForSpeech: new Promise<SpeechGateOutcome>((r) => {
+            resolveSecond = r;
+          }),
+        };
+      },
+    );
+
+    clock.load(slide);
+    clock.play();
+
+    // Frame 1 at t=0: fires first speech
+    rafQueue.shift()?.();
+    expect(firedTypes).toHaveLength(1);
+
+    // Jump way past estimated duration (10s) while first TTS has NOT finished yet
+    now = 10000;
+    rafQueue.shift()?.();
+    expect(firedTypes).toHaveLength(1); // MUST NOT interrupt first speech!
+    expect(statuses[statuses.length - 1]).toBe('playing');
+
+    // First TTS resolves; wait 220ms breath timer
+    resolveFirst({ status: 'ok' });
+    await new Promise((r) => setTimeout(r, 260));
+
+    // Next frame fires second speech
+    now = 10260;
+    rafQueue.shift()?.();
+    expect(firedTypes).toHaveLength(2);
+
+    // Second TTS still running even past totalMs
+    now = 25000;
+    rafQueue.shift()?.();
+    expect(statuses[statuses.length - 1]).toBe('playing');
+
+    // Complete second TTS + breath pause
+    resolveSecond({ status: 'ok' });
+    await new Promise((r) => setTimeout(r, 260));
+    now = 25300;
+    rafQueue.shift()?.();
+    expect(statuses[statuses.length - 1]).toBe('ended');
+    clock.destroy();
+  });
+
+  it('валидирует 30-минутный showcase.json со всеми видео-, 2D- и 3D-экшенами', async () => {
     const mod = await import('../../lessons/showcase.json');
     const lesson = validateLesson(mod.default);
-    expect(lesson.slides.length).toBeGreaterThanOrEqual(10);
+    expect(lesson.slides.length).toBeGreaterThanOrEqual(14);
+
+    const speeches = lesson.slides.flatMap((s) => s.actions.filter((a) => a.type === 'speech'));
+    const words = speeches.reduce((acc, a) => acc + (a.type === 'speech' ? a.text.split(/\s+/).filter(Boolean).length : 0), 0);
+    expect(speeches.length).toBeGreaterThanOrEqual(95);
+    expect(words).toBeGreaterThanOrEqual(2400);
+
     expect(lesson.slides.some((s) => s.background === 'webgl')).toBe(true);
+    expect(lesson.slides.some((s) => s.background === 'sky')).toBe(true);
     expect(lesson.slides.some((s) => s.actions.some((a) => a.type === 'camera'))).toBe(true);
     expect(lesson.slides.some((s) => s.actions.some((a) => a.type === 'filter'))).toBe(true);
     expect(lesson.slides.some((s) => s.actions.some((a) => a.type === 'transition'))).toBe(true);
     expect(lesson.slides.some((s) => s.actions.some((a) => a.type === 'scene3d_camera'))).toBe(true);
+    expect(lesson.slides.some((s) => s.actions.some((a) => a.type === 'wait_user'))).toBe(true);
   });
 
   it('экспортирует полный реестр типов действий включая видеорежим и 3D', () => {

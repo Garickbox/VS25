@@ -1,73 +1,59 @@
 {
   "schemaVersion": 1,
-  "id": "cosmic-odyssey-showcase",
-  "title": "Космическая одиссея: Гравитация, Свет и Кванты",
+  "id": "showcase-cosmos-3d",
+  "title": "Космическая одиссея: Гравитация, Свет и Кванты · Полный курс",
   "subject": "physics",
   "grade": 10,
   "slides": [
     {
-      "id": "s1-solar-3d",
-      "title": "Рождение звёздной системы",
-      "subtitle": "3D Three.js + кинокамера + ирис-переход",
+      "id": "s1-prologue-3d",
+      "title": "Пролог: архитектура Вселенной",
+      "subtitle": "3D Солнечная система · свободный обзор пальцем",
       "background": "webgl",
       "scene3d": {
         "clearColor": "#030614",
-        "fogColor": "#030614",
-        "fogDensity": 0.016,
-        "starfieldCount": 600,
+        "fogDensity": 0.015,
+        "starfieldCount": 520,
         "cameraPos": [
           0,
-          7.5,
-          13.5
+          4,
+          10.6
         ],
         "cameraLookAt": [
           0,
           0,
           0
         ],
-        "fov": 50,
+        "fov": 48,
         "orbitControls": true,
         "objects": [
           {
-            "id": "solar-core",
+            "id": "solar",
             "kind": "planetSystem",
             "position": [
               0,
               0,
               0
             ],
-            "scale": 1,
             "label": "Солнечная система"
           },
           {
-            "id": "probe-ship",
+            "id": "beacon",
             "kind": "octahedron",
             "position": [
-              3.6,
-              1.4,
-              0
+              5.4,
+              2.2,
+              -2.5
             ],
-            "radius": 0.22,
-            "color": "#38bdf8",
-            "emissive": "#22d3ee",
+            "radius": 0.35,
+            "color": "#22d3ee",
+            "emissive": "#06b6d4",
             "emissiveIntensity": 1.4,
             "spin": [
-              40,
-              90,
-              20
-            ],
-            "orbit": {
-              "center": [
-                0,
-                0,
-                0
-              ],
-              "rx": 4.2,
-              "ry": 0.9,
-              "rz": 4.2,
-              "periodMs": 9000,
-              "phase": 0.5
-            }
+              15,
+              45,
+              0
+            ]
           }
         ]
       },
@@ -76,27 +62,42 @@
         "height": 300,
         "elements": [
           {
-            "id": "hud-title",
+            "id": "s1-badge",
+            "kind": "rect",
+            "attrs": {
+              "x": 46,
+              "y": 12,
+              "width": 308,
+              "height": 34,
+              "rx": 10,
+              "fill": "rgba(5,8,24,0.74)",
+              "stroke": "#22d3ee",
+              "stroke-width": 1.2
+            }
+          },
+          {
+            "id": "s1-t1",
             "kind": "text",
             "attrs": {
               "x": 200,
-              "y": 32,
-              "text": "КОСМИЧЕСКАЯ ОДИССЕЯ",
-              "fill": "#22d3ee",
-              "font-size": 18,
+              "y": 33,
+              "text": "КОСМИЧЕСКАЯ ОДИССЕЯ · ФИЗИКА",
+              "fill": "#38bdf8",
+              "font-size": 13,
               "font-weight": 800,
               "text-anchor": "middle"
             }
           },
           {
-            "id": "hud-sub",
+            "id": "s1-hint",
             "kind": "text",
             "attrs": {
               "x": 200,
-              "y": 50,
-              "text": "интерактивный 3D-урок · от Ньютона до квантов",
-              "fill": "#94a3b8",
-              "font-size": 10,
+              "y": 274,
+              "text": "Потяни 3D-сцену пальцем в любой момент",
+              "fill": "#fde047",
+              "font-size": 11,
+              "font-weight": 700,
               "text-anchor": "middle"
             }
           }
@@ -105,60 +106,166 @@
       "actions": [
         {
           "type": "transition",
-          "kind": "iris",
-          "durationMs": 900
+          "kind": "fade-black",
+          "durationMs": 700,
+          "color": "#050818",
+          "blocking": false
+        },
+        {
+          "type": "canvas_glow",
+          "x": 200,
+          "y": 150,
+          "r": 58,
+          "color": "#fbbf24",
+          "intensity": 0.4,
+          "periodMs": 2600
         },
         {
           "type": "speech",
-          "text": "Добро пожаловать в интерактивный 3D-урок. Перед нами живая модель звёздной системы, которую можно вращать прямо пальцем."
+          "text": "Добро пожаловать в большое путешествие по фундаментальным законам Вселенной! Перед вами живая трёхмерная модель нашей Солнечной системы, которую в любой момент можно покрутить прямо пальцем.",
+          "blocking": true
         },
         {
           "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 2200,
+          "blocking": false,
           "position": [
+            5.8,
             3.2,
-            2.2,
-            6.2
+            8.2
           ],
           "lookAt": [
             0,
             0,
             0
           ],
-          "fov": 44,
-          "durationMs": 2200,
-          "ease": "easeInOutCubic"
-        },
-        {
-          "type": "play_sound",
-          "sound": "whoosh"
-        },
-        {
-          "type": "canvas_glow",
-          "x": 200,
-          "y": 150,
-          "r": 65,
-          "color": "#fbbf24",
-          "intensity": 0.45,
-          "periodMs": 2600
+          "fov": 46
         },
         {
           "type": "speech",
-          "text": "Почему планеты держатся на орбитах, свет распадается на радугу, а чёрные дыры гнут само время? Сейчас увидим всё наглядно."
+          "text": "Посмотрите в самый центр: здесь кипит огненная плазма Солнца, удерживая в себе более девяноста девяти процентов всей массы нашей планетной семьи.",
+          "blocking": true
         },
         {
-          "type": "camera",
-          "zoom": 1.25,
-          "rotate": 45,
-          "pitch": 8,
+          "type": "play_sound",
+          "sound": "whoosh",
+          "blocking": false
+        },
+        {
+          "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 2200,
+          "blocking": false,
+          "position": [
+            -4.5,
+            6.2,
+            7
+          ],
+          "lookAt": [
+            0,
+            0,
+            0
+          ],
+          "fov": 50
+        },
+        {
+          "type": "speech",
+          "text": "Вокруг него по чётким круговым дорожкам скользят планеты: быстрая красная планета, голубая Земля вместе с белой Луной и огромный полосатый гигант в широких ледяных кольцах.",
+          "blocking": true
+        },
+        {
+          "type": "scene3d_prop",
+          "targetId": "beacon",
+          "durationMs": 1200,
+          "blocking": false,
+          "position": [
+            3.2,
+            1.8,
+            1.5
+          ],
+          "scale": 1.45,
+          "emissive": "#fde047"
+        },
+        {
+          "type": "speech",
+          "text": "Между их орбитами вращается кольцо из сотен каменных астероидов — несостоявшейся планеты, которой помешала мощная гравитация гиганта Юпитера.",
+          "blocking": true
+        },
+        {
+          "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
           "durationMs": 2000,
-          "ease": "easeInOutCubic"
+          "blocking": false,
+          "position": [
+            0,
+            6.6,
+            5.4
+          ],
+          "lookAt": [
+            0,
+            0,
+            0
+          ],
+          "fov": 48
+        },
+        {
+          "type": "speech",
+          "text": "Тысячи лет люди считали, что на небе царят боги и загадочные хрустальные сферы, не имеющие ничего общего с законами нашего земного мира.",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Древние астрономы выписывали сложнейшие петли для каждой планеты, но так и не понимали главного: какая невидимая сила удерживает весь этот гигантский хоровод и не даёт Земле улететь в ледяную темноту межзвёздного пространства.",
+          "blocking": true
+        },
+        {
+          "type": "wb_text",
+          "x": 200,
+          "y": 245,
+          "text": "4 акта: Гравитация · Космос · Свет · Кванты",
+          "size": 13,
+          "color": "#34d399",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Но за ближайшие полчаса мы убедимся в обратном: всего горстка красивых формул управляет и падением яблока, и радугой, и атомами вашего тела, и чёрными дырами.",
+          "blocking": true
+        },
+        {
+          "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 1800,
+          "blocking": false,
+          "position": [
+            0,
+            2.8,
+            9.8
+          ],
+          "lookAt": [
+            0,
+            0,
+            0
+          ],
+          "fov": 45
+        },
+        {
+          "type": "speech",
+          "text": "Устраивайтесь поудобнее: вас ждут живые чертежи, 3D-модели, интерактивные проверки и расчёт настоящей космической орбиты. Поехали в семнадцатый век!",
+          "blocking": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "ding",
+          "blocking": false
         }
       ]
     },
     {
       "id": "s2-newton-parallax",
-      "title": "Яблоко Ньютона и параллакс",
-      "subtitle": "3-слойная сцена + наезд камеры + частицы",
+      "title": "1666: Яблоко Ньютона и параллакс",
+      "subtitle": "3 слоя глубины · наезд камеры · падение и удар",
       "background": "sky",
       "content": {
         "width": 400,
@@ -168,11 +275,24 @@
             "id": "bg-sun",
             "kind": "circle",
             "attrs": {
-              "cx": 330,
-              "cy": 62,
+              "cx": 334,
+              "cy": 58,
               "r": 24,
               "fill": "#fde047",
               "opacity": 0.85,
+              "layer": "bg"
+            }
+          },
+          {
+            "id": "bg-cloud",
+            "kind": "ellipse",
+            "attrs": {
+              "cx": 92,
+              "cy": 64,
+              "rx": 46,
+              "ry": 14,
+              "fill": "#1e3a5f",
+              "opacity": 0.65,
               "layer": "bg"
             }
           },
@@ -235,7 +355,7 @@
               "cy": 84,
               "r": 32,
               "fill": "#287449",
-              "opacity": 0.7
+              "opacity": 0.72
             }
           },
           {
@@ -244,7 +364,7 @@
             "attrs": {
               "cx": 186,
               "cy": 86,
-              "r": 7,
+              "r": 7.5,
               "fill": "#ef4444",
               "stroke": "#991b1b",
               "stroke-width": 1.5
@@ -301,8 +421,8 @@
             "kind": "text",
             "attrs": {
               "x": 200,
-              "y": 28,
-              "text": "1666 · ВУЛСТОРП",
+              "y": 26,
+              "text": "1666 · САД ВУЛСТОРПА",
               "fill": "#fbbf24",
               "font-size": 14,
               "font-weight": 800,
@@ -313,40 +433,52 @@
       },
       "actions": [
         {
-          "type": "camera",
-          "zoom": 1,
-          "panX": 0,
-          "panY": 0,
-          "rotate": 0,
-          "durationMs": 400
+          "type": "transition",
+          "kind": "fade-black",
+          "durationMs": 500,
+          "color": "#050818",
+          "blocking": false
         },
         {
           "type": "speech",
-          "text": "Англия, тысяча шестьсот шестьдесят шестой год. Камера приближается к яблоку на ветке прямо над головой Исаака Ньютона."
+          "text": "Перенесёмся в Англию, в тихий яблоневый сад поместья Вулсторп тысяча шестьсот шестьдесят шестого года. Исаак Ньютон уехал туда из Кембриджа, спасаясь от эпидемии чумы.",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Обратите внимание на движение сцены: когда наша виртуальная камера начинает наезд, далёкие холмы сдвигаются медленно, а кусты на переднем плане пролетают быстрее — это и есть эффект параллакса.",
+          "blocking": true
         },
         {
           "type": "highlight",
           "targetId": "apple",
-          "color": "#fde047"
+          "color": "#fde047",
+          "blocking": false
         },
         {
           "type": "camera",
-          "zoom": 2.2,
+          "ease": "easeInOutCubic",
+          "durationMs": 1400,
+          "blocking": true,
+          "zoom": 2.15,
           "panX": -14,
           "panY": -54,
-          "rotate": -2,
-          "durationMs": 1400,
-          "ease": "easeInOutCubic",
+          "rotate": -2
+        },
+        {
+          "type": "speech",
+          "text": "Приближаемся вплотную к спелому красному яблоку на ветке. Пока оно висит неподвижно, его вес полностью уравновешивается прочностью деревянного черенка.",
           "blocking": true
         },
         {
           "type": "camera",
-          "zoom": 2.4,
+          "ease": "easeInOutCubic",
+          "durationMs": 1350,
+          "blocking": false,
+          "zoom": 2.3,
           "panX": -14,
           "panY": 42,
-          "rotate": 2,
-          "durationMs": 1500,
-          "ease": "easeInOutCubic"
+          "rotate": 1.5
         },
         {
           "type": "motion_linear",
@@ -361,7 +493,8 @@
         },
         {
           "type": "play_sound",
-          "sound": "thud"
+          "sound": "thud",
+          "blocking": false
         },
         {
           "type": "canvas_particles",
@@ -390,43 +523,698 @@
         },
         {
           "type": "speech",
-          "text": "Один удар — и рождается вопрос: если яблоко тянет к Земле, то тянет ли Земля и Луну?"
-        },
-        {
-          "type": "camera",
-          "zoom": 1,
-          "panX": 0,
-          "panY": 0,
-          "rotate": 0,
-          "durationMs": 1100,
-          "ease": "easeOutCubic",
+          "text": "Черенок обрывается! Без опоры яблоко не просто падает, а ускоряется: каждую секунду его скорость возрастает почти на десять метров в секунду.",
           "blocking": true
         },
         {
+          "type": "camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 1100,
+          "blocking": true,
+          "zoom": 1,
+          "panX": 0,
+          "panY": 0,
+          "rotate": 0
+        },
+        {
           "type": "wb_draw",
-          "path": "M 248 92 L 352 92",
+          "path": "M 250 104 L 368 104",
           "stroke": "#22d3ee",
-          "width": 2.5
+          "width": 2.5,
+          "blocking": true
         },
         {
           "type": "wb_text",
-          "x": 300,
-          "y": 82,
+          "x": 309,
+          "y": 94,
           "text": "F = m · g",
           "size": 18,
-          "color": "#fbbf24"
+          "color": "#fbbf24",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Силу земного тяготения у поверхности мы пишем так: эф равно произведению массы эм на ускорение свободного падения жэ — девять целых восемь десятых метра на секунду в квадрате.",
+          "blocking": true
+        },
+        {
+          "type": "wb_text",
+          "x": 309,
+          "y": 130,
+          "text": "g ≈ 9.8 м/с²",
+          "size": 13,
+          "color": "#38bdf8",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Люди видели падающие плоды миллионы раз. Но Ньютон взглянул вверх сквозь крону дерева на бледный диск Луны и совершил настоящий переворот в сознании.",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "А ведь если бросить камень горизонтально, он тоже падает с тем же ускорением, только летит вперёд по дуге. А что если бросить его со скоростью в сотни раз быстрее пули?",
+          "blocking": true
+        },
+        {
+          "type": "laser",
+          "x": 334,
+          "y": 58,
+          "blocking": false
+        },
+        {
+          "type": "speech",
+          "text": "Почему яблоко падает на траву, а огромная Луна не падает и не улетает прочь? Неужели одна и та же невидимая рука Земли дотягивается и до ветки яблони, и до ночного неба?",
+          "blocking": true
         }
       ]
     },
     {
-      "id": "s3-gravity-well-3d",
-      "title": "Искривление пространства-времени",
-      "subtitle": "3D-воронка Эйнштейна + живые формулы",
+      "id": "s3-universal-grav",
+      "title": "Закон всемирного тяготения",
+      "subtitle": "Почему Луна не улетает · правило обратных квадратов",
+      "background": "stars",
+      "content": {
+        "width": 400,
+        "height": 300,
+        "elements": [
+          {
+            "id": "s3-title",
+            "kind": "text",
+            "attrs": {
+              "x": 200,
+              "y": 24,
+              "text": "ЗАКОН ВСЕМИРНОГО ТЯГОТЕНИЯ",
+              "fill": "#38bdf8",
+              "font-size": 13,
+              "font-weight": 800,
+              "text-anchor": "middle"
+            }
+          },
+          {
+            "id": "s3-orbit",
+            "kind": "ellipse",
+            "attrs": {
+              "cx": 155,
+              "cy": 155,
+              "rx": 105,
+              "ry": 72,
+              "fill": "none",
+              "stroke": "rgba(56,189,248,0.35)",
+              "stroke-width": 1.5,
+              "stroke-dasharray": "5 4"
+            }
+          },
+          {
+            "id": "s3-earth",
+            "kind": "circle",
+            "attrs": {
+              "cx": 155,
+              "cy": 155,
+              "r": 24,
+              "fill": "#2563eb",
+              "stroke": "#60a5fa",
+              "stroke-width": 2
+            }
+          },
+          {
+            "id": "s3-e-lbl",
+            "kind": "text",
+            "attrs": {
+              "x": 155,
+              "y": 159,
+              "text": "M₁",
+              "fill": "#ffffff",
+              "font-size": 11,
+              "font-weight": 800,
+              "text-anchor": "middle"
+            }
+          },
+          {
+            "id": "s3-moon",
+            "kind": "circle",
+            "attrs": {
+              "cx": 260,
+              "cy": 155,
+              "r": 10,
+              "fill": "#e2e8f0",
+              "stroke": "#94a3b8",
+              "stroke-width": 1.5
+            }
+          },
+          {
+            "id": "s3-r-line",
+            "kind": "line",
+            "attrs": {
+              "x1": 179,
+              "y1": 155,
+              "x2": 250,
+              "y2": 155,
+              "stroke": "#fbbf24",
+              "stroke-width": 1.8
+            }
+          },
+          {
+            "id": "s3-r-lbl",
+            "kind": "text",
+            "attrs": {
+              "x": 214,
+              "y": 146,
+              "text": "r",
+              "fill": "#fbbf24",
+              "font-size": 13,
+              "font-weight": 800,
+              "text-anchor": "middle"
+            }
+          },
+          {
+            "id": "s3-box",
+            "kind": "rect",
+            "attrs": {
+              "x": 246,
+              "y": 44,
+              "width": 142,
+              "height": 54,
+              "rx": 8,
+              "fill": "rgba(15,23,42,0.85)",
+              "stroke": "#22d3ee",
+              "stroke-width": 1.3
+            }
+          },
+          {
+            "id": "s3-eq",
+            "kind": "text",
+            "attrs": {
+              "x": 317,
+              "y": 67,
+              "text": "F = G·m₁·m₂ / r²",
+              "fill": "#22d3ee",
+              "font-size": 12,
+              "font-weight": 800,
+              "text-anchor": "middle"
+            }
+          },
+          {
+            "id": "s3-g",
+            "kind": "text",
+            "attrs": {
+              "x": 317,
+              "y": 86,
+              "text": "G = 6.67·10⁻¹¹",
+              "fill": "#94a3b8",
+              "font-size": 10,
+              "font-weight": 700,
+              "text-anchor": "middle"
+            }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "ambient_orbit",
+          "targetId": "s3-moon",
+          "cx": 155,
+          "cy": 155,
+          "rx": 105,
+          "ry": 72,
+          "periodMs": 6500
+        },
+        {
+          "type": "canvas_glow",
+          "x": 155,
+          "y": 155,
+          "r": 42,
+          "color": "#38bdf8",
+          "intensity": 0.45,
+          "periodMs": 2400
+        },
+        {
+          "type": "speech",
+          "text": "Ньютон доказал: гравитация универсальна! Абсолютно каждое тело во Вселенной притягивает любое другое тело с силой, которая действует строго вдоль прямой между их центрами масс.",
+          "blocking": true
+        },
+        {
+          "type": "spotlight",
+          "targetId": "s3-box",
+          "radius": 78,
+          "blocking": false
+        },
+        {
+          "type": "speech",
+          "text": "Посмотрите на эту знаменитую дробь в рамке. В числителе стоят массы обоих тел — эм один и эм два, а перед ними крошечный мировой коэффициент Жэ.",
+          "blocking": true
+        },
+        {
+          "type": "laser",
+          "x": 214,
+          "y": 146,
+          "blocking": false
+        },
+        {
+          "type": "speech",
+          "text": "В знаменателе стоит квадрат расстояния эр. Почему именно квадрат? Представьте фонарь: когда свет отходит от лампочки вдвое дальше, он освещает площадь в четыре раза больше, а яркость падает вчетверо.",
+          "blocking": true
+        },
+        {
+          "type": "wb_draw",
+          "path": "M 248 212 L 386 212",
+          "stroke": "#a78bfa",
+          "width": 2,
+          "blocking": true
+        },
+        {
+          "type": "wb_text",
+          "x": 317,
+          "y": 202,
+          "text": "r × 2  ⇒  F / 4",
+          "size": 14,
+          "color": "#34d399",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Точно так же рассеивается в трёхмерном пространстве и гравитационное поле! Удалите спутник от центра Земли в два раза дальше — и тяготение уменьшится в четыре раза.",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Подумайте о геостационарном спутнике связи: он висит на высоте тридцать шесть тысяч километров, примерно в шесть раз дальше от центра Земли, чем мы с вами, и поэтому притягивается почти в сорок раз слабее!",
+          "blocking": true
+        },
+        {
+          "type": "wb_text",
+          "x": 317,
+          "y": 232,
+          "text": "r × 3  ⇒  F / 9",
+          "size": 14,
+          "color": "#f472b6",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Отодвиньте в три раза — сила просядет сразу в девять раз. А если массу одного из тел увеличить вдвое, во столько же раз вырастет и сила притяжения.",
+          "blocking": true
+        },
+        {
+          "type": "wb_shape",
+          "shape": "rect",
+          "params": {
+            "x": 248,
+            "y": 244,
+            "w": 138,
+            "h": 32
+          },
+          "stroke": "#fbbf24",
+          "fill": "rgba(251,191,36,0.08)",
+          "blocking": false
+        },
+        {
+          "type": "wb_text",
+          "x": 317,
+          "y": 264,
+          "text": "Луна: r ≈ 60 R⊕ ⇒ g/3600",
+          "size": 11,
+          "color": "#fbbf24",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Ньютон проверил эту догадку на Луне! Луна в шестьдесят раз дальше от центра Земли, чем яблоня, а шестьдесят в квадрате — три тысячи шестьсот. И лунное ускорение оказалось ровно в три тысячи шестьсот раз слабее земного!",
+          "blocking": true
+        },
+        {
+          "type": "camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 1400,
+          "blocking": true,
+          "zoom": 1.35,
+          "panX": -30,
+          "panY": 5
+        },
+        {
+          "type": "speech",
+          "text": "Почему же мы сами не слипаемся друг с другом в классе? Из-за мизерной константы Жэ — шесть целых шестьдесят семь сотых на десять в минус одиннадцатой степени. Нужна масса целой планеты, чтобы тяготение стало заметным!",
+          "blocking": true
+        },
+        {
+          "type": "camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 900,
+          "blocking": true,
+          "zoom": 1,
+          "panX": 0,
+          "panY": 0
+        }
+      ]
+    },
+    {
+      "id": "s4-ballistics-vectors",
+      "title": "Пушка Ньютона и первая космическая",
+      "subtitle": "Баллистика · векторы Vx/Vy · выход на орбиту",
+      "background": "stars",
+      "content": {
+        "width": 400,
+        "height": 300,
+        "elements": [
+          {
+            "id": "s4-hdr",
+            "kind": "text",
+            "attrs": {
+              "x": 200,
+              "y": 24,
+              "text": "ПУШКА НЬЮТОНА · V₁ = 7.9 км/с",
+              "fill": "#22d3ee",
+              "font-size": 13,
+              "font-weight": 800,
+              "text-anchor": "middle"
+            }
+          },
+          {
+            "id": "earth-arc",
+            "kind": "path",
+            "attrs": {
+              "d": "M 0 236 Q 200 206 400 236 L 400 300 L 0 300 Z",
+              "fill": "#0f294a",
+              "stroke": "#38bdf8",
+              "stroke-width": 2
+            }
+          },
+          {
+            "id": "cannon",
+            "kind": "rect",
+            "attrs": {
+              "x": 28,
+              "y": 212,
+              "width": 28,
+              "height": 14,
+              "rx": 3,
+              "fill": "#64748b",
+              "transform": "rotate(-28 42 219)"
+            }
+          },
+          {
+            "id": "proj-trail",
+            "kind": "path",
+            "attrs": {
+              "d": "",
+              "fill": "none",
+              "stroke": "#22d3ee",
+              "stroke-width": 2
+            }
+          },
+          {
+            "id": "proj",
+            "kind": "circle",
+            "attrs": {
+              "cx": 48,
+              "cy": 214,
+              "r": 6.5,
+              "fill": "#fbbf24",
+              "stroke": "#fef08a",
+              "stroke-width": 1.5
+            }
+          },
+          {
+            "id": "orbit-arc",
+            "kind": "path",
+            "attrs": {
+              "d": "M 48 164 Q 205 110 380 184",
+              "fill": "none",
+              "stroke": "#34d399",
+              "stroke-width": 1.6,
+              "stroke-dasharray": "5 4",
+              "opacity": 0.45
+            }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "canvas_glow",
+          "x": 48,
+          "y": 214,
+          "r": 34,
+          "color": "#fbbf24",
+          "intensity": 0.5,
+          "periodMs": 2000
+        },
+        {
+          "type": "speech",
+          "text": "Итак, если Земля притягивает всё вокруг, как ракета способна годами летать на орбите и не падать обратно на космодром? Ответ дал тот же Ньютон своим мысленным опытом с горной пушкой.",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Представьте самую высокую вершину планеты, возвышающуюся над атмосферой, чтобы воздух не тормозил снаряд. Мы ставим пушку горизонтально и стреляем ядром.",
+          "blocking": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "launch",
+          "blocking": false
+        },
+        {
+          "type": "motion_trail",
+          "targetId": "proj-trail",
+          "followId": "proj",
+          "maxLength": 120,
+          "color": "#22d3ee"
+        },
+        {
+          "type": "motion_vector",
+          "targetId": "proj-vec",
+          "followId": "proj",
+          "kind": "both",
+          "scale": 0.9
+        },
+        {
+          "type": "motion_projectile",
+          "targetId": "proj",
+          "angle": 52,
+          "speed": 38,
+          "g": 9.81,
+          "startX": 48,
+          "startY": 214,
+          "scaleX": 1.8,
+          "scaleY": 3.1,
+          "durationMs": 3600,
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Смотрите за полётом жёлтого снаряда и его цветных стрелок-векторов! Горизонтальная составляющая вэ икс остаётся неизменной, а вертикальная вэ игрек сначала замедляется до верхней точки, а потом разгоняет падение.",
+          "blocking": true
+        },
+        {
+          "type": "camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 1100,
+          "blocking": true,
+          "zoom": 1.45,
+          "panX": 25,
+          "panY": -15
+        },
+        {
+          "type": "wb_text",
+          "x": 295,
+          "y": 76,
+          "text": "V₁ = √(G·M / R)",
+          "size": 15,
+          "color": "#34d399",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "При обычной скорости ядро пролетает несколько километров и врезается в землю. Но добавим пороха! Траектория вытягивается дальше, и начинает сказываться шарообразность нашей планеты.",
+          "blocking": true
+        },
+        {
+          "type": "highlight",
+          "targetId": "orbit-arc",
+          "color": "#34d399",
+          "blocking": false
+        },
+        {
+          "type": "speech",
+          "text": "Поверхность Земли плавно изгибается вниз на пять метров каждые восемь километров. За первую секунду любое свободное тело падает вниз ровно на те же пять метров!",
+          "blocking": true
+        },
+        {
+          "type": "camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 850,
+          "blocking": true,
+          "zoom": 1,
+          "panX": 0,
+          "panY": 0
+        },
+        {
+          "type": "wb_text",
+          "x": 295,
+          "y": 102,
+          "text": "8 км/с ≈ 28 400 км/ч",
+          "size": 12,
+          "color": "#fbbf24",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Значит, если придать аппарату скорость около семи целых девяти десятых километра в секунду, он будет непрерывно падать к Земле — и каждый метр промахиваться мимо её изогнутой поверхности!",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Вот почему космонавты внутри космической станции парят в невесомости: сама станция, воздух в ней и люди внутри падают вокруг Земли с одинаковым ускорением!",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "А если разогнать ракету ещё быстрее — до одиннадцати целых двух десятых километра в секунду, это вторая космическая скорость, — аппарат навсегда разорвёт притяжение Земли и отправится к Марсу или Юпитеру.",
+          "blocking": true
+        },
+        {
+          "type": "transition",
+          "kind": "whip-pan",
+          "durationMs": 550,
+          "color": "#050818",
+          "blocking": false
+        }
+      ]
+    },
+    {
+      "id": "s5-quiz-orbit",
+      "title": "Проверка интуиции №1",
+      "subtitle": "Интерактивное задание · орбитальное движение",
+      "background": "grid",
+      "content": {
+        "width": 400,
+        "height": 300,
+        "elements": [
+          {
+            "id": "q1-ring",
+            "kind": "circle",
+            "attrs": {
+              "cx": 200,
+              "cy": 132,
+              "r": 58,
+              "fill": "none",
+              "stroke": "#22d3ee",
+              "stroke-width": 2.5,
+              "stroke-dasharray": "6 4"
+            }
+          },
+          {
+            "id": "q1-core",
+            "kind": "circle",
+            "attrs": {
+              "cx": 200,
+              "cy": 132,
+              "r": 34,
+              "fill": "#0f172a",
+              "stroke": "#38bdf8",
+              "stroke-width": 2
+            }
+          },
+          {
+            "id": "q1-q",
+            "kind": "text",
+            "attrs": {
+              "x": 200,
+              "y": 143,
+              "text": "?",
+              "fill": "#22d3ee",
+              "font-size": 34,
+              "font-weight": 800,
+              "text-anchor": "middle"
+            }
+          },
+          {
+            "id": "q1-sub",
+            "kind": "text",
+            "attrs": {
+              "x": 200,
+              "y": 34,
+              "text": "КОНТРОЛЬНЫЙ ВОПРОС №1",
+              "fill": "#fbbf24",
+              "font-size": 13,
+              "font-weight": 800,
+              "text-anchor": "middle"
+            }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "ambient_pulse",
+          "targetId": "q1-ring",
+          "property": "r",
+          "from": 52,
+          "to": 68,
+          "periodMs": 1800
+        },
+        {
+          "type": "speech",
+          "text": "Остановимся на минуту и проверим нашу физическую интуицию! Очень многие взрослые ошибаются в этом вопросе, хотя ответ лежит прямо на поверхности.",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Подумайте о Международной космической станции на высоте четырёхсот километров и выберите единственно правильное объяснение невесомости.",
+          "blocking": true
+        },
+        {
+          "type": "wait_user",
+          "prompt": "Загадка орбиты и невесомости",
+          "blocking": true,
+          "quiz": {
+            "question": "Почему спутник и космонавты на орбите не падают на поверхность Земли?",
+            "options": [
+              {
+                "text": "На высоте 400 км гравитация Земли полностью исчезает",
+                "correct": false
+              },
+              {
+                "text": "Они всё время падают, но из-за скорости 7.9 км/с промахиваются мимо Земли",
+                "correct": true
+              },
+              {
+                "text": "Спутник удерживает магнитное поле полюсов",
+                "correct": false
+              },
+              {
+                "text": "Вакуум космоса создаёт выталкивающую силу Архимеда",
+                "correct": false
+              }
+            ],
+            "hint": "Притяжение на орбите составляет около 88% от земного! Вспомните пушку Ньютона и форму Земли.",
+            "explanation": "Гравитация на высоте 400 км почти такая же сильная, как на Земле! Но скорость 7.9 км/с делает траекторию падения замкнутой окружностью."
+          }
+        },
+        {
+          "type": "wb_text",
+          "x": 200,
+          "y": 236,
+          "text": "Верно! Идём глубже — к геометрии Эйнштейна →",
+          "size": 13,
+          "color": "#34d399",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Превосходно! Ньютон блестяще ответил на вопрос «как» притягиваются тела, но честно признался, что не знает «почему» масса чувствует другую массу через пустоту. Эту тайну раскрыл Альберт Эйнштейн.",
+          "blocking": true
+        }
+      ]
+    },
+    {
+      "id": "s6-gravity-well-3d",
+      "title": "Воронка Эйнштейна: геометрия космоса",
+      "subtitle": "3D-ткань пространства-времени · ОТО",
       "background": "webgl",
       "scene3d": {
         "clearColor": "#040819",
-        "fogDensity": 0.024,
-        "starfieldCount": 380,
+        "fogDensity": 0.02,
+        "starfieldCount": 400,
         "cameraPos": [
           0,
           5.2,
@@ -447,7 +1235,8 @@
               0,
               0,
               0
-            ]
+            ],
+            "label": "Искривление пространства-времени"
           }
         ]
       },
@@ -456,28 +1245,28 @@
         "height": 300,
         "elements": [
           {
-            "id": "f-box",
+            "id": "s6-box",
             "kind": "rect",
             "attrs": {
-              "x": 95,
-              "y": 24,
-              "width": 210,
+              "x": 64,
+              "y": 14,
+              "width": 272,
               "height": 34,
               "rx": 10,
-              "fill": "rgba(5,8,24,0.72)",
-              "stroke": "#22d3ee",
-              "stroke-width": 1.5
+              "fill": "rgba(5,8,24,0.78)",
+              "stroke": "#38bdf8",
+              "stroke-width": 1.3
             }
           },
           {
-            "id": "f-text",
+            "id": "s6-title",
             "kind": "text",
             "attrs": {
               "x": 200,
-              "y": 46,
-              "text": "F = G · m₁ · m₂ / r²",
-              "fill": "#22d3ee",
-              "font-size": 15,
+              "y": 36,
+              "text": "МАССА ГНЁТ ТКАНЬ ПРОСТРАНСТВА",
+              "fill": "#38bdf8",
+              "font-size": 12,
               "font-weight": 800,
               "text-anchor": "middle"
             }
@@ -488,22 +1277,23 @@
         {
           "type": "transition",
           "kind": "fade-black",
-          "durationMs": 650
+          "durationMs": 600,
+          "color": "#040819",
+          "blocking": false
         },
         {
           "type": "speech",
-          "text": "Массивное тело продавливает ткань пространства-времени, как тяжёлый шар на натянутом батуте."
-        },
-        {
-          "type": "spotlight",
-          "targetId": "f-box",
-          "radius": 115
+          "text": "Посмотрите на светящуюся трёхмерную сетку вокруг золотой звезды. В тысяча девятьсот пятнадцатом году Эйнштейн создал общую теорию относительности и перевернул представление о тяжести.",
+          "blocking": true
         },
         {
           "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 2200,
+          "blocking": false,
           "position": [
             4.8,
-            3.6,
+            3.8,
             5.6
           ],
           "lookAt": [
@@ -511,98 +1301,132 @@
             -0.8,
             0
           ],
-          "fov": 44,
-          "durationMs": 2200,
-          "ease": "easeInOutCubic"
+          "fov": 44
+        },
+        {
+          "type": "speech",
+          "text": "Пространство и время — не жёсткая пустая сцена, а единая гибкая ткань. Любая массивная звезда или планета продавливает её под собой, образуя плавную гравитационную воронку.",
+          "blocking": true
         },
         {
           "type": "laser",
           "x": 200,
-          "y": 150
+          "y": 165,
+          "blocking": false
         },
         {
           "type": "speech",
-          "text": "Спутник движется по прямой в этом искривлённом пространстве, поэтому со стороны его путь выглядит как замкнутая орбита."
+          "text": "Теперь проследите за маленькой голубой планетой на склоне! Её не дёргает невидимый трос — она просто стремится катиться вперёд по самому прямому и короткому пути.",
+          "blocking": true
         },
         {
-          "type": "wb_draw",
-          "path": "M 105 62 L 295 62",
-          "stroke": "#fbbf24",
-          "width": 2.5
+          "type": "speech",
+          "text": "Но на изогнутой поверхности «самый прямой путь» — геодезическая линия — закручивается вокруг центра воронки! Поэтому Эйнштейн сказал: материя велит пространству, как искривляться, а пространство велит материи, как двигаться.",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "В тысяча девятьсот девятнадцатом году во время полного солнечного затмения астрономы сфотографировали звёзды рядом с диском Солнца — и увидели, что даже лучи света действительно изгибаются на склоне этой гравитационной воронки!",
+          "blocking": true
+        },
+        {
+          "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 2200,
+          "blocking": false,
+          "position": [
+            -3.8,
+            6.2,
+            4.8
+          ],
+          "lookAt": [
+            0,
+            -0.5,
+            0
+          ],
+          "fov": 50
+        },
+        {
+          "type": "speech",
+          "text": "Искривляется не только пространство, но и само время. Чем ближе к тяжёлой массе вы находитесь, тем медленнее текут секунды по сравнению с часами в глубоком космосе.",
+          "blocking": true
+        },
+        {
+          "type": "wb_text",
+          "x": 200,
+          "y": 256,
+          "text": "GPS поправка времени: +38 мкс / сутки",
+          "size": 13,
+          "color": "#fbbf24",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Это не фантастика, а ежедневная инженерная задача! На спутниках Джи-Пи-Эс гравитация слабее, их часы спешат на тридцать восемь микросекунд в день, и без формул Эйнштейна ваш навигатор промахивался бы на километры!",
+          "blocking": true
         }
       ]
     },
     {
-      "id": "s4-ballistics-vectors",
-      "title": "Баллистика и векторы скорости",
-      "subtitle": "Симуляция полёта + шлейф + векторы Vx / Vy",
-      "background": "stars",
+      "id": "s7-pendulum-3d",
+      "title": "Маятник Галилея и закон энергии",
+      "subtitle": "3D-маятник · T = 2π√(L/g) · переливание энергии",
+      "background": "webgl",
+      "scene3d": {
+        "clearColor": "#05091a",
+        "fogDensity": 0.018,
+        "starfieldCount": 280,
+        "cameraPos": [
+          0,
+          1.2,
+          6.8
+        ],
+        "cameraLookAt": [
+          0,
+          -0.2,
+          0
+        ],
+        "fov": 48,
+        "orbitControls": true,
+        "objects": [
+          {
+            "id": "pend",
+            "kind": "pendulum",
+            "position": [
+              0,
+              0.2,
+              0
+            ],
+            "label": "Маятник · T = 2π√(L/g)"
+          }
+        ]
+      },
       "content": {
         "width": 400,
         "height": 300,
         "elements": [
           {
-            "id": "earth-arc",
-            "kind": "circle",
-            "attrs": {
-              "cx": 200,
-              "cy": 520,
-              "r": 290,
-              "fill": "#1e3a8a",
-              "opacity": 0.75,
-              "layer": "bg"
-            }
-          },
-          {
-            "id": "atmo-arc",
-            "kind": "circle",
-            "attrs": {
-              "cx": 200,
-              "cy": 520,
-              "r": 304,
-              "fill": "none",
-              "stroke": "#38bdf8",
-              "stroke-width": 2,
-              "opacity": 0.45,
-              "layer": "bg"
-            }
-          },
-          {
-            "id": "trail",
-            "kind": "path",
-            "attrs": {
-              "d": "",
-              "fill": "none",
-              "stroke": "#22d3ee",
-              "stroke-width": 2.2
-            }
-          },
-          {
-            "id": "rocket",
-            "kind": "circle",
-            "attrs": {
-              "cx": 45,
-              "cy": 232,
-              "r": 6,
-              "fill": "#fbbf24",
-              "stroke": "#ffffff",
-              "stroke-width": 1.5
-            }
-          },
-          {
-            "id": "vec",
-            "kind": "group",
-            "attrs": {}
-          },
-          {
-            "id": "v1-lbl",
+            "id": "s7-title",
             "kind": "text",
             "attrs": {
               "x": 200,
-              "y": 34,
-              "text": "V₁ = 7.9 КМ/С",
+              "y": 28,
+              "text": "ГАРМОНИЧЕСКИЕ КОЛЕБАНИЯ",
+              "fill": "#fbbf24",
+              "font-size": 15,
+              "font-weight": 800,
+              "text-anchor": "middle"
+            }
+          },
+          {
+            "id": "s7-eq",
+            "kind": "text",
+            "attrs": {
+              "x": 200,
+              "y": 48,
+              "text": "T = 2π · √(L / g)",
               "fill": "#22d3ee",
-              "font-size": 17,
+              "font-size": 14,
               "font-weight": 800,
               "text-anchor": "middle"
             }
@@ -611,122 +1435,361 @@
       },
       "actions": [
         {
+          "type": "transition",
+          "kind": "whip-pan",
+          "durationMs": 500,
+          "color": "#050818",
+          "blocking": false
+        },
+        {
           "type": "speech",
-          "text": "Запускаем аппарат под углом сорок восемь градусов. Голубая стрелка показывает горизонтальную скорость, фиолетовая — вертикальную."
+          "text": "Как люди научились точно измерять время? Ещё юный Галилео Галилей заметил в соборе, как мерно раскачивается тяжёлая бронзовая люстра на длинной цепи.",
+          "blocking": true
+        },
+        {
+          "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 2000,
+          "blocking": false,
+          "position": [
+            3.6,
+            1.4,
+            5.4
+          ],
+          "lookAt": [
+            0,
+            -0.4,
+            0
+          ],
+          "fov": 44
+        },
+        {
+          "type": "speech",
+          "text": "Взгляните на наш трёхмерный маятник. В крайней правой или левой точке размаха золотой шар на долю секунды останавливается — здесь его скорость равна нулю.",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Куда делась энергия движения? Она полностью превратилась в потенциальную энергию высоты, равную произведению эм, жэ и высоты подъёма аш.",
+          "blocking": true
+        },
+        {
+          "type": "canvas_wave",
+          "x": 35,
+          "y": 244,
+          "w": 330,
+          "amplitude": 9,
+          "frequency": 4,
+          "color": "#fbbf24",
+          "periodMs": 2200
+        },
+        {
+          "type": "speech",
+          "text": "Затем тяготение тянет шар обратно к центру. В самой нижней точке вся запасённая высота переливается в кинетическую энергию скорости, а дальше — снова в подъём на противоположной стороне!",
+          "blocking": true
         },
         {
           "type": "play_sound",
-          "sound": "launch"
+          "sound": "ding",
+          "blocking": false
         },
         {
-          "type": "canvas_glow",
-          "x": 45,
-          "y": 232,
-          "r": 34,
-          "color": "#f97316",
-          "intensity": 0.9,
-          "periodMs": 900
-        },
-        {
-          "type": "motion_trail",
-          "targetId": "trail",
-          "followId": "rocket",
-          "maxLength": 90,
-          "color": "#22d3ee"
-        },
-        {
-          "type": "motion_vector",
-          "targetId": "vec",
-          "followId": "rocket",
-          "kind": "both",
-          "scale": 0.8
-        },
-        {
-          "type": "motion_projectile",
-          "targetId": "rocket",
-          "angle": 48,
-          "speed": 7.4,
-          "g": 9.81,
-          "startX": 45,
-          "startY": 232,
-          "scaleX": 46,
-          "scaleY": 54,
-          "durationMs": 3600,
-          "blocking": true
-        },
-        {
-          "type": "camera",
-          "zoom": 1.5,
-          "panX": 40,
-          "panY": -20,
-          "durationMs": 1100,
-          "ease": "easeInOutCubic"
+          "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 1800,
+          "blocking": false,
+          "position": [
+            -3,
+            2.2,
+            5.8
+          ],
+          "lookAt": [
+            0,
+            -0.3,
+            0
+          ],
+          "fov": 46
         },
         {
           "type": "speech",
-          "text": "При скорости семь целых девять десятых километра в секунду кривизна падения совпадает с кривизной Земли — аппарат выходит на орбиту!"
-        },
-        {
-          "type": "camera",
-          "zoom": 1,
-          "panX": 0,
-          "panY": 0,
-          "durationMs": 700,
+          "text": "Теперь посмотрите на формулу периода полного колебания: тэ равно два пи на корень из длины стержня эль, делённой на ускорение жэ. Заметили, какой буквы здесь нет?",
           "blocking": true
         },
         {
-          "type": "transition",
-          "kind": "whip-pan",
-          "durationMs": 550,
+          "type": "wb_text",
+          "x": 200,
+          "y": 218,
+          "text": "Масса m сократилась — тяжёлый и лёгкий качаются одинаково!",
+          "size": 11,
+          "color": "#34d399",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "В формуле отсутствует масса груза! Железное ядро и деревянный шарик на нитях одинаковой длины совершат колебание за одно и то же время — с точностью до долей секунды.",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "А ещё маятник работает как космический гравиметр: на Марсе, где жэ в два с половиной раза меньше земного, такие часы сразу замедлят свой ход!",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Ещё один потрясающий опыт с маятником провёл Леон Фуко в Париже: тяжёлый шар на длинном тросе сохраняет плоскость качания в пространстве, пока пол под ним поворачивается, доказывая вращение Земли!",
           "blocking": true
         }
       ]
     },
     {
-      "id": "s5-quiz-1",
-      "title": "Контрольная точка №1",
-      "subtitle": "Интерактивный квиз с подсказкой",
+      "id": "s8-prism-dolly-3d",
+      "title": "Дисперсия света и Долли-зум",
+      "subtitle": "Оптическая призма Three.js · разложение белого луча",
+      "background": "webgl",
+      "scene3d": {
+        "clearColor": "#040611",
+        "fogDensity": 0.014,
+        "starfieldCount": 240,
+        "cameraPos": [
+          0,
+          1.5,
+          6.8
+        ],
+        "cameraLookAt": [
+          0,
+          0,
+          0
+        ],
+        "fov": 62,
+        "orbitControls": true,
+        "objects": [
+          {
+            "id": "optical-prism",
+            "kind": "prism",
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "label": "Оптическая призма"
+          }
+        ]
+      },
+      "content": {
+        "width": 400,
+        "height": 300,
+        "elements": [
+          {
+            "id": "prism-title",
+            "kind": "text",
+            "attrs": {
+              "x": 200,
+              "y": 30,
+              "text": "ДИСПЕРСИЯ СВЕТА В ПРИЗМЕ",
+              "fill": "#fde047",
+              "font-size": 15,
+              "font-weight": 800,
+              "text-anchor": "middle"
+            }
+          },
+          {
+            "id": "prism-sub",
+            "kind": "text",
+            "attrs": {
+              "x": 200,
+              "y": 50,
+              "text": "n(фиолетовый) > n(красный)",
+              "fill": "#38bdf8",
+              "font-size": 12,
+              "font-weight": 700,
+              "text-anchor": "middle"
+            }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "transition",
+          "kind": "dolly-zoom",
+          "durationMs": 750,
+          "color": "#050818",
+          "blocking": false
+        },
+        {
+          "type": "speech",
+          "text": "Мы исследовали планеты и маятники, а теперь входим во второй акт — мир света! С древности учёные спорили: почему кристалл окрашивает бесцветный солнечный луч?",
+          "blocking": true
+        },
+        {
+          "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 2400,
+          "blocking": false,
+          "position": [
+            1.8,
+            2.4,
+            9.6
+          ],
+          "lookAt": [
+            0,
+            0,
+            0
+          ],
+          "fov": 32
+        },
+        {
+          "type": "speech",
+          "text": "Сейчас вы видите знаменитый киноприём Долли-зум: камера одновременно отъезжает от трёхмерной призмы и сужает угол обзора, подчёркивая драматичность оптического фокуса.",
+          "blocking": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "ding",
+          "blocking": false
+        },
+        {
+          "type": "speech",
+          "text": "До Ньютона думали, что стекло само портит чистый белый цвет, добавляя к нему краски. Чтобы проверить это, Ньютон поставил на пути радуги вторую призму — и снова собрал чистый белый луч!",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Оказалось, белый солнечный свет — это сразу весь оркестр электромагнитных волн разной частоты, звучащих одновременно и воспринимаемых нашим глазом как ровный белый цвет.",
+          "blocking": true
+        },
+        {
+          "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 2000,
+          "blocking": false,
+          "position": [
+            -2.4,
+            1.2,
+            6.2
+          ],
+          "lookAt": [
+            0.6,
+            -0.2,
+            0
+          ],
+          "fov": 46
+        },
+        {
+          "type": "speech",
+          "text": "В пустоте все цвета мчатся с одинаковой скоростью. Но стоит лучу войти в плотное стекло, как электроны вещества начинают подтормаживать свет — каждый цвет по-своему!",
+          "blocking": true
+        },
+        {
+          "type": "wb_text",
+          "x": 200,
+          "y": 255,
+          "text": "Дисперсия: красные волны быстрые в стекле, фиолетовые — медленнее",
+          "size": 11,
+          "color": "#fbbf24",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Частые фиолетовые волны сильнее раскачивают электроны стекла, замедляются заметнее и поэтому преломляются на самый крутой угол — так и рождается радуга!",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Но спектр намного шире привычных семи цветов: за красным скрывается тепловое инфракрасное излучение и радиоволны, а за фиолетовым — жёсткий ультрафиолет, рентген и гамма-лучи.",
+          "blocking": true
+        }
+      ]
+    },
+    {
+      "id": "s9-wave-optics-2d",
+      "title": "Волновая природа света",
+      "subtitle": "Длина волны λ · частота ν · интерференция",
       "background": "grid",
       "content": {
         "width": 400,
         "height": 300,
         "elements": [
           {
-            "id": "q1-ring",
-            "kind": "circle",
-            "attrs": {
-              "cx": 200,
-              "cy": 130,
-              "r": 58,
-              "fill": "none",
-              "stroke": "#22d3ee",
-              "stroke-width": 2.5,
-              "stroke-dasharray": "6 4"
-            }
-          },
-          {
-            "id": "q1-core",
-            "kind": "circle",
-            "attrs": {
-              "cx": 200,
-              "cy": 130,
-              "r": 34,
-              "fill": "#0f172a",
-              "stroke": "#38bdf8",
-              "stroke-width": 2
-            }
-          },
-          {
-            "id": "q1-q",
+            "id": "s9-h",
             "kind": "text",
             "attrs": {
               "x": 200,
-              "y": 141,
-              "text": "?",
+              "y": 26,
+              "text": "ЭЛЕКТРОМАГНИТНАЯ ВОЛНА · c = λ · ν",
               "fill": "#22d3ee",
-              "font-size": 34,
+              "font-size": 14,
               "font-weight": 800,
               "text-anchor": "middle"
+            }
+          },
+          {
+            "id": "s9-barrier",
+            "kind": "rect",
+            "attrs": {
+              "x": 174,
+              "y": 66,
+              "width": 10,
+              "height": 170,
+              "fill": "#334155",
+              "rx": 2
+            }
+          },
+          {
+            "id": "s9-slit1",
+            "kind": "rect",
+            "attrs": {
+              "x": 174,
+              "y": 112,
+              "width": 10,
+              "height": 18,
+              "fill": "#050b1c"
+            }
+          },
+          {
+            "id": "s9-slit2",
+            "kind": "rect",
+            "attrs": {
+              "x": 174,
+              "y": 172,
+              "width": 10,
+              "height": 18,
+              "fill": "#050b1c"
+            }
+          },
+          {
+            "id": "s9-src",
+            "kind": "circle",
+            "attrs": {
+              "cx": 48,
+              "cy": 150,
+              "r": 14,
+              "fill": "#fbbf24"
+            }
+          },
+          {
+            "id": "s9-ring1",
+            "kind": "circle",
+            "attrs": {
+              "cx": 184,
+              "cy": 121,
+              "r": 22,
+              "fill": "none",
+              "stroke": "#38bdf8",
+              "stroke-width": 1.5,
+              "opacity": 0.7
+            }
+          },
+          {
+            "id": "s9-ring2",
+            "kind": "circle",
+            "attrs": {
+              "cx": 184,
+              "cy": 181,
+              "r": 22,
+              "fill": "none",
+              "stroke": "#a78bfa",
+              "stroke-width": 1.5,
+              "opacity": 0.7
             }
           }
         ]
@@ -734,63 +1797,256 @@
       "actions": [
         {
           "type": "ambient_pulse",
-          "targetId": "q1-ring",
+          "targetId": "s9-ring1",
           "property": "r",
-          "from": 54,
-          "to": 66,
-          "periodMs": 1800
+          "from": 16,
+          "to": 115,
+          "periodMs": 2600
+        },
+        {
+          "type": "ambient_pulse",
+          "targetId": "s9-ring2",
+          "property": "r",
+          "from": 16,
+          "to": 115,
+          "periodMs": 2600
+        },
+        {
+          "type": "canvas_wave",
+          "x": 58,
+          "y": 150,
+          "w": 112,
+          "amplitude": 14,
+          "frequency": 4,
+          "color": "#fbbf24",
+          "periodMs": 1600
         },
         {
           "type": "speech",
-          "text": "Проверим интуицию перед квантовым скачком. Ответьте на вопрос на экране."
+          "text": "Но свет — это действительно волна! На схеме слева жёлтый источник отправляет бегущую электромагнитную волну: колебания электрического и магнитного полей, которые толкают друг друга в пустоте.",
+          "blocking": true
+        },
+        {
+          "type": "wb_draw",
+          "path": "M 230 85 L 374 85",
+          "stroke": "#22d3ee",
+          "width": 2,
+          "blocking": true
+        },
+        {
+          "type": "wb_text",
+          "x": 302,
+          "y": 74,
+          "text": "c = 300 000 км/с",
+          "size": 14,
+          "color": "#34d399",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Расстояние между соседними гребнями называется длиной волны лямбда, а число колебаний в секунду — частотой ню. Их произведение в вакууме всегда равно скорости света цэ.",
+          "blocking": true
+        },
+        {
+          "type": "wb_text",
+          "x": 302,
+          "y": 108,
+          "text": "Красный: ~700 нм | Синий: ~450 нм",
+          "size": 11,
+          "color": "#fbbf24",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Волны видимого света поразительно малы: от четырёхсот до семисот нанометров — в сто раз тоньше человеческого волоса!",
+          "blocking": true
+        },
+        {
+          "type": "highlight",
+          "targetId": "s9-slit1",
+          "color": "#22d3ee",
+          "blocking": false
+        },
+        {
+          "type": "highlight",
+          "targetId": "s9-slit2",
+          "color": "#a78bfa",
+          "blocking": false
+        },
+        {
+          "type": "speech",
+          "text": "Если направить луч на перегородку с двумя узкими щелями, происходит чудо интерференции: волны из обеих щелей расходятся кругами и складываются друг с другом.",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Там, где гребень первой волны встречает гребень второй, свет усиливается. А там, где гребень встречает чужую впадину, свет и свет в сумме дают абсолютную темноту!",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Именно интерференция окрашивает тонкую плёнку мыльного пузыря и крылья тропических бабочек: в их микроструктуре нет ни капли синей краски, цвет рождается исключительно из геометрии волн!",
+          "blocking": true
+        },
+        {
+          "type": "filter",
+          "durationMs": 900,
+          "blocking": false,
+          "hue": 140,
+          "saturate": 1.4,
+          "contrast": 1.2
+        },
+        {
+          "type": "speech",
+          "text": "Посмотрите на цветовой сдвиг спектра! Когда галактика улетает от нас, её волны растягиваются в красную сторону, а если летит навстречу — сжимаются в синюю. Это эффект Доплера.",
+          "blocking": true
+        },
+        {
+          "type": "filter",
+          "durationMs": 700,
+          "blocking": false,
+          "hue": 0,
+          "saturate": 1,
+          "contrast": 1
+        }
+      ]
+    },
+    {
+      "id": "s10-quiz-light",
+      "title": "Проверка интуиции №2",
+      "subtitle": "Интерактивное задание · волны и спектр",
+      "background": "grid",
+      "content": {
+        "width": 400,
+        "height": 300,
+        "elements": [
+          {
+            "id": "q2-hdr",
+            "kind": "text",
+            "attrs": {
+              "x": 200,
+              "y": 34,
+              "text": "КОНТРОЛЬНЫЙ ВОПРОС №2",
+              "fill": "#fde047",
+              "font-size": 13,
+              "font-weight": 800,
+              "text-anchor": "middle"
+            }
+          },
+          {
+            "id": "q2-bar1",
+            "kind": "rect",
+            "attrs": {
+              "x": 80,
+              "y": 105,
+              "width": 240,
+              "height": 18,
+              "rx": 9,
+              "fill": "#ef4444",
+              "opacity": 0.85
+            }
+          },
+          {
+            "id": "q2-bar2",
+            "kind": "rect",
+            "attrs": {
+              "x": 80,
+              "y": 132,
+              "width": 240,
+              "height": 18,
+              "rx": 9,
+              "fill": "#22c55e",
+              "opacity": 0.85
+            }
+          },
+          {
+            "id": "q2-bar3",
+            "kind": "rect",
+            "attrs": {
+              "x": 80,
+              "y": 159,
+              "width": 240,
+              "height": 18,
+              "rx": 9,
+              "fill": "#8b5cf6",
+              "opacity": 0.85
+            }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "canvas_glow",
+          "x": 200,
+          "y": 140,
+          "r": 95,
+          "color": "#a78bfa",
+          "intensity": 0.35,
+          "periodMs": 2200
+        },
+        {
+          "type": "speech",
+          "text": "Прежде чем мы откроем дверь в третий акт — загадочный мир квантовой механики, проверим вашу зрительную память об оптической призме.",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Вспомните, у какого цвета спектра волны колебались чаще всего и почему призма поворачивала их сильнее других лучей.",
+          "blocking": true
         },
         {
           "type": "wait_user",
-          "prompt": "Орбитальное движение",
+          "prompt": "Дисперсия и частота",
           "blocking": true,
           "quiz": {
-            "question": "Почему спутник на орбите не падает на поверхность Земли?",
+            "question": "Какой цвет при прохождении через стеклянную призму отклоняется сильнее всех и имеет наибольшую частоту?",
             "options": [
               {
-                "text": "На высоте орбиты полностью исчезает гравитация",
+                "text": "Красный свет — у него самая длинная волна",
                 "correct": false
               },
               {
-                "text": "Он всё время падает, но из-за высокой горизонтальной скорости промахивается мимо Земли",
+                "text": "Фиолетовый свет — у него самая высокая частота и больше показатель преломления",
                 "correct": true
               },
               {
-                "text": "Его удерживает магнитное поле полюсов",
+                "text": "Все цвета отклоняются абсолютно одинаково",
                 "correct": false
               },
               {
-                "text": "Вакуум создаёт выталкивающую силу",
+                "text": "Жёлтый свет, потому что он ярче для глаза",
                 "correct": false
               }
             ],
-            "hint": "Вспомните параболу брошенного камня и шарообразную форму Земли.",
-            "explanation": "Гравитация действует и на орбите! Но при скорости 7.9 км/с поверхность Земли «уходит» вниз на столько же, на сколько падает спутник."
+            "hint": "Вспомните верх и низ радуги на выходе из 3D-призмы.",
+            "explanation": "Фиолетовый свет имеет самую короткую длину волны в видимом диапазоне, самую высокую частоту ν и самое сильное преломление в стекле."
           }
         },
         {
           "type": "wb_text",
           "x": 200,
-          "y": 236,
-          "text": "Отлично! Летим в микромир →",
-          "size": 15,
-          "color": "#34d399"
+          "y": 224,
+          "text": "Отлично! Открываем квантовый мир атома →",
+          "size": 13,
+          "color": "#38bdf8",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Браво! И вот мы подошли к величайшему кризису физики начала двадцатого века: оказалось, что классические волны не могут объяснить, почему вообще существуют прочные атомы!",
+          "blocking": true
         }
       ]
     },
     {
-      "id": "s6-quantum-atom-3d",
-      "title": "Квантовый атом и фильтры спектра",
-      "subtitle": "3D-модель Бора + цветовой сдвиг + волна фотона",
+      "id": "s11-quantum-atom-3d",
+      "title": "Квантовый атом Бора и фотоны",
+      "subtitle": "3D-модель атома · E = h·ν · орбитали",
       "background": "webgl",
       "scene3d": {
         "clearColor": "#030718",
-        "fogDensity": 0.02,
-        "starfieldCount": 280,
+        "fogDensity": 0.018,
+        "starfieldCount": 300,
         "cameraPos": [
           0,
           1.8,
@@ -812,7 +2068,7 @@
               0,
               0
             ],
-            "label": "Атом · квантовые орбитали"
+            "label": "Квантовые орбитали Бора"
           }
         ]
       },
@@ -821,356 +2077,14 @@
         "height": 300,
         "elements": [
           {
-            "id": "atom-lbl",
+            "id": "atom-hdr",
             "kind": "text",
             "attrs": {
               "x": 200,
-              "y": 30,
-              "text": "E = h · ν",
+              "y": 28,
+              "text": "КВАНТОВЫЕ УРОВНИ · E = h · ν",
               "fill": "#a78bfa",
-              "font-size": 17,
-              "font-weight": 800,
-              "text-anchor": "middle"
-            }
-          }
-        ]
-      },
-      "actions": [
-        {
-          "type": "speech",
-          "text": "Спускаемся внутрь материи. В центре атома — протоны и нейтроны, вокруг мчатся электроны на разрешённых орбитах."
-        },
-        {
-          "type": "scene3d_camera",
-          "position": [
-            3.4,
-            2.8,
-            4.4
-          ],
-          "lookAt": [
-            0,
-            0,
-            0
-          ],
-          "fov": 42,
-          "durationMs": 2000,
-          "ease": "easeInOutCubic"
-        },
-        {
-          "type": "canvas_wave",
-          "x": 30,
-          "y": 245,
-          "w": 340,
-          "amplitude": 11,
-          "frequency": 5,
-          "color": "#22d3ee",
-          "periodMs": 1800
-        },
-        {
-          "type": "filter",
-          "hue": 145,
-          "saturate": 1.7,
-          "brightness": 1.1,
-          "durationMs": 900
-        },
-        {
-          "type": "play_sound",
-          "sound": "ding"
-        },
-        {
-          "type": "speech",
-          "text": "При квантовом скачке электрон излучает фотон строго определённой энергии и частоты!"
-        },
-        {
-          "type": "filter",
-          "hue": 0,
-          "saturate": 1,
-          "brightness": 1,
-          "durationMs": 700
-        }
-      ]
-    },
-    {
-      "id": "s7-prism-dolly-3d",
-      "title": "Дисперсия света и Долли-зум",
-      "subtitle": "Оптическое стекло Three.js + кинематографический FOV",
-      "background": "webgl",
-      "scene3d": {
-        "clearColor": "#040611",
-        "fogDensity": 0.015,
-        "starfieldCount": 220,
-        "cameraPos": [
-          0,
-          1.5,
-          6.8
-        ],
-        "cameraLookAt": [
-          0,
-          0,
-          0
-        ],
-        "fov": 62,
-        "orbitControls": true,
-        "objects": [
-          {
-            "id": "optical-prism",
-            "kind": "prism",
-            "position": [
-              0,
-              0,
-              0
-            ]
-          }
-        ]
-      },
-      "content": {
-        "width": 400,
-        "height": 300,
-        "elements": [
-          {
-            "id": "prism-title",
-            "kind": "text",
-            "attrs": {
-              "x": 200,
-              "y": 30,
-              "text": "ДИСПЕРСИЯ СВЕТА",
-              "fill": "#fde047",
-              "font-size": 16,
-              "font-weight": 800,
-              "text-anchor": "middle"
-            }
-          }
-        ]
-      },
-      "actions": [
-        {
-          "type": "transition",
-          "kind": "dolly-zoom",
-          "durationMs": 750
-        },
-        {
-          "type": "speech",
-          "text": "Белый свет — это смесь всех цветов радуги. Проходя через стеклянную призму, волны разной длины преломляются под разными углами."
-        },
-        {
-          "type": "scene3d_camera",
-          "position": [
-            1.6,
-            0.8,
-            9.6
-          ],
-          "lookAt": [
-            0,
-            0,
-            0
-          ],
-          "fov": 28,
-          "durationMs": 2400,
-          "ease": "easeInOutCubic"
-        },
-        {
-          "type": "filter",
-          "saturate": 1.85,
-          "contrast": 1.15,
-          "durationMs": 800
-        },
-        {
-          "type": "speech",
-          "text": "Обратите внимание на эффект долли-зума: угол обзора сужается, а камера отъезжает, создавая глубину кадра как в большом кино."
-        },
-        {
-          "type": "filter",
-          "saturate": 1,
-          "contrast": 1,
-          "durationMs": 600
-        }
-      ]
-    },
-    {
-      "id": "s8-dna-3d",
-      "title": "Энергия жизни: двойная спираль",
-      "subtitle": "Процедурная 3D-геометрия TubeGeometry + частицы",
-      "background": "webgl",
-      "scene3d": {
-        "clearColor": "#05071a",
-        "fogDensity": 0.02,
-        "starfieldCount": 300,
-        "cameraPos": [
-          3.2,
-          1,
-          5.8
-        ],
-        "cameraLookAt": [
-          0,
-          0,
-          0
-        ],
-        "fov": 46,
-        "orbitControls": true,
-        "objects": [
-          {
-            "id": "dna-helix",
-            "kind": "dna",
-            "position": [
-              0,
-              0,
-              0
-            ],
-            "label": "Двойная спираль ДНК"
-          },
-          {
-            "id": "dna-ring",
-            "kind": "torus",
-            "position": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              75,
-              10,
-              0
-            ],
-            "radius": 2.3,
-            "tubeRadius": 0.03,
-            "color": "#34d399",
-            "emissive": "#10b981",
-            "emissiveIntensity": 0.9,
-            "spin": [
-              0,
-              0,
-              35
-            ]
-          }
-        ]
-      },
-      "content": {
-        "width": 400,
-        "height": 300,
-        "elements": [
-          {
-            "id": "dna-txt",
-            "kind": "text",
-            "attrs": {
-              "x": 200,
-              "y": 280,
-              "text": "ВОДОРОДНЫЕ СВЯЗИ · КОД ПРИРОДЫ",
-              "fill": "#34d399",
-              "font-size": 11,
-              "font-weight": 700,
-              "text-anchor": "middle"
-            }
-          }
-        ]
-      },
-      "actions": [
-        {
-          "type": "speech",
-          "text": "Те же квантовые силы связывают атомы в сложнейшие молекулы — от кристаллов до двойной спирали ДНК."
-        },
-        {
-          "type": "canvas_particles",
-          "path": [
-            [
-              190,
-              250
-            ],
-            [
-              215,
-              190
-            ],
-            [
-              185,
-              130
-            ],
-            [
-              210,
-              70
-            ]
-          ],
-          "count": 22,
-          "color": "#34d399",
-          "size": 2.5,
-          "cycleMs": 2600
-        },
-        {
-          "type": "scene3d_prop",
-          "targetId": "dna-ring",
-          "scale": 1.35,
-          "color": "#22d3ee",
-          "emissive": "#22d3ee",
-          "emissiveIntensity": 1.6,
-          "durationMs": 1200
-        },
-        {
-          "type": "scene3d_camera",
-          "position": [
-            -2.8,
-            -1.2,
-            4.6
-          ],
-          "lookAt": [
-            0,
-            0.2,
-            0
-          ],
-          "fov": 44,
-          "durationMs": 2000,
-          "ease": "easeInOutCubic"
-        },
-        {
-          "type": "speech",
-          "text": "Каждый шаг спирали удерживается точным балансом электромагнитного притяжения и квантовой геометрии."
-        }
-      ]
-    },
-    {
-      "id": "s9-blackhole-climax",
-      "title": "Горизонт событий: Чёрная дыра",
-      "subtitle": "Кульминация: 3D-аккреционный диск + инверсия реальности",
-      "background": "webgl",
-      "scene3d": {
-        "clearColor": "#020308",
-        "fogColor": "#020308",
-        "fogDensity": 0.014,
-        "starfieldCount": 700,
-        "cameraPos": [
-          0,
-          2.6,
-          8.8
-        ],
-        "cameraLookAt": [
-          0,
-          0,
-          0
-        ],
-        "fov": 50,
-        "orbitControls": true,
-        "objects": [
-          {
-            "id": "bh-3d",
-            "kind": "blackhole",
-            "position": [
-              0,
-              0,
-              0
-            ]
-          }
-        ]
-      },
-      "content": {
-        "width": 400,
-        "height": 300,
-        "elements": [
-          {
-            "id": "bh-lbl",
-            "kind": "text",
-            "attrs": {
-              "x": 200,
-              "y": 30,
-              "text": "ГОРИЗОНТ СОБЫТИЙ",
-              "fill": "#fbbf24",
-              "font-size": 16,
+              "font-size": 15,
               "font-weight": 800,
               "text-anchor": "middle"
             }
@@ -1181,97 +2095,526 @@
         {
           "type": "transition",
           "kind": "fade-black",
-          "durationMs": 700
+          "durationMs": 500,
+          "color": "#030718",
+          "blocking": false
         },
         {
           "type": "speech",
-          "text": "И наконец — экстремум Вселенной. Чёрная дыра: место, где гравитация сжимает звезду в точку и запирает даже свет."
+          "text": "Перед вами трёхмерная модель атома. В крошечном ядре собраны положительные протоны и нейтральные нейтроны, а вокруг на орбитах мчатся отрицательные электроны.",
+          "blocking": true
         },
         {
           "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 2100,
+          "blocking": false,
           "position": [
+            3.4,
             2.6,
-            1.3,
-            4.3
+            4.4
           ],
           "lookAt": [
             0,
             0,
             0
           ],
-          "fov": 56,
-          "durationMs": 2200,
-          "ease": "easeInOutCubic"
+          "fov": 42
+        },
+        {
+          "type": "speech",
+          "text": "Сто лет назад физики схватились за голову: по уравнениям электродинамики вращающийся с ускорением электрон обязан непрерывно терять энергию на радиоволны и рухнуть на ядро за стомиллиардную долю секунды!",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Если бы природа работала только по классическим законам, ни вы, ни стул под вами, ни сама планета Земля не просуществовали бы и мгновения!",
+          "blocking": true
+        },
+        {
+          "type": "canvas_wave",
+          "x": 30,
+          "y": 244,
+          "w": 340,
+          "amplitude": 11,
+          "frequency": 5,
+          "color": "#22d3ee",
+          "periodMs": 1800
+        },
+        {
+          "type": "speech",
+          "text": "Спасение принёс датчанин Нильс Бор. Он догадался: внутри атома орбиты устроены как ступеньки лестницы — стоять можно на первой или второй, но нельзя повиснуть между ними!",
+          "blocking": true
+        },
+        {
+          "type": "filter",
+          "durationMs": 900,
+          "blocking": false,
+          "hue": 145,
+          "saturate": 1.5,
+          "brightness": 1.15
         },
         {
           "type": "play_sound",
-          "sound": "whoosh"
-        },
-        {
-          "type": "filter",
-          "invert": 1,
-          "contrast": 1.25,
-          "durationMs": 900
+          "sound": "ding",
+          "blocking": false
         },
         {
           "type": "speech",
-          "text": "За горизонтом событий время и пространство меняются ролями: путь назад вовне физически невозможен."
+          "text": "Когда электрон спрыгивает с верхней ступеньки на нижнюю, лишняя энергия вылетает одной неделимой вспышкой — фотоном, чья энергия равна постоянной Планка аш умножить на частоту ню.",
+          "blocking": true
         },
         {
           "type": "filter",
-          "invert": 0,
-          "contrast": 1,
-          "durationMs": 900
+          "durationMs": 700,
+          "blocking": false,
+          "hue": 0,
+          "saturate": 1,
+          "brightness": 1
+        },
+        {
+          "type": "wb_text",
+          "x": 200,
+          "y": 212,
+          "text": "У каждой стихии свой спектр — космический штрихкод",
+          "size": 11,
+          "color": "#fbbf24",
+          "blocking": true
         },
         {
           "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 1800,
+          "blocking": false,
           "position": [
-            -4.2,
-            3,
-            7.6
+            -3.2,
+            2.2,
+            5.2
           ],
           "lookAt": [
             0,
             0,
             0
           ],
-          "fov": 48,
-          "durationMs": 1800,
-          "ease": "easeOutCubic",
+          "fov": 46
+        },
+        {
+          "type": "speech",
+          "text": "Поскольку у водорода, гелия или железа свои неповторимые расстояния между ступеньками, каждый элемент излучает уникальный набор цветных линий!",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Именно по этим световым штрихкодам учёные смогли узнать точный химический состав Солнца и далёких туманностей, ни разу не долетев до них!",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Более того, именно так на Солнце сначала открыли совершенно новый газ гелий по жёлтой спектральной линии, и лишь спустя двадцать семь лет этот элемент наконец нашли в земных минералах!",
           "blocking": true
         }
       ]
     },
     {
-      "id": "s10-quiz-2",
-      "title": "Финальная проверка",
-      "subtitle": "Закрепляем главное",
-      "background": "grid",
+      "id": "s12-dna-cosmos-3d",
+      "title": "От звёздной пыли до спирали жизни",
+      "subtitle": "Двойная спираль ДНК + атом углерода в 3D",
+      "background": "webgl",
+      "scene3d": {
+        "clearColor": "#05081d",
+        "fogDensity": 0.018,
+        "starfieldCount": 280,
+        "cameraPos": [
+          0,
+          1.2,
+          7.6
+        ],
+        "cameraLookAt": [
+          0,
+          0,
+          0
+        ],
+        "fov": 48,
+        "orbitControls": true,
+        "objects": [
+          {
+            "id": "dna-main",
+            "kind": "dna",
+            "position": [
+              -1.4,
+              0,
+              0
+            ],
+            "label": "Двойная спираль ДНК"
+          },
+          {
+            "id": "atom-side",
+            "kind": "atom",
+            "position": [
+              2.6,
+              0.2,
+              -0.5
+            ],
+            "scale": 0.56,
+            "spin": [
+              0,
+              22,
+              0
+            ]
+          }
+        ]
+      },
       "content": {
         "width": 400,
         "height": 300,
         "elements": [
           {
-            "id": "q2-badge",
-            "kind": "circle",
-            "attrs": {
-              "cx": 200,
-              "cy": 130,
-              "r": 44,
-              "fill": "rgba(167,139,250,0.16)",
-              "stroke": "#a78bfa",
-              "stroke-width": 2.5
-            }
-          },
-          {
-            "id": "q2-mark",
+            "id": "dna-h",
             "kind": "text",
             "attrs": {
               "x": 200,
-              "y": 141,
-              "text": "★",
-              "fill": "#fbbf24",
-              "font-size": 32,
+              "y": 28,
+              "text": "КВАНТОВАЯ ХИМИЯ ЖИЗНИ",
+              "fill": "#34d399",
+              "font-size": 15,
+              "font-weight": 800,
+              "text-anchor": "middle"
+            }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "canvas_particles",
+          "path": [
+            [
+              80,
+              220
+            ],
+            [
+              180,
+              130
+            ],
+            [
+              280,
+              175
+            ],
+            [
+              340,
+              80
+            ]
+          ],
+          "count": 22,
+          "color": "#34d399",
+          "size": 2.4,
+          "cycleMs": 2800
+        },
+        {
+          "type": "speech",
+          "text": "Где же встречаются далёкие звёзды, квантовая механика и живая биология? Прямо внутри каждой клетки вашего собственного организма!",
+          "blocking": true
+        },
+        {
+          "type": "scene3d_prop",
+          "targetId": "atom-side",
+          "durationMs": 1400,
+          "blocking": false,
+          "position": [
+            1.5,
+            0.3,
+            0.8
+          ],
+          "scale": 0.72
+        },
+        {
+          "type": "speech",
+          "text": "После Большого взрыва во Вселенной существовали почти только водород и гелий. Весь углерод ваших мышц, кислород в лёгких и кальций костей были сварены в термоядерных топках древних звёзд!",
+          "blocking": true
+        },
+        {
+          "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 2000,
+          "blocking": false,
+          "position": [
+            2.4,
+            2,
+            6.2
+          ],
+          "lookAt": [
+            -0.2,
+            0,
+            0
+          ],
+          "fov": 44
+        },
+        {
+          "type": "speech",
+          "text": "А уже здесь, на прохладной Земле, в дело вступили квантовые правила электронных оболочек: атом углерода умеет протягивать сразу четыре прочные руки-связи и строить сложные каркасы.",
+          "blocking": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "whoosh",
+          "blocking": false
+        },
+        {
+          "type": "speech",
+          "text": "Слева вращается вершина этой молекулярной архитектуры — двойная спираль Дэн-ка! Её боковые нити прочны, а вот цветные перекладины посередине скреплены лёгкими водородными связями.",
+          "blocking": true
+        },
+        {
+          "type": "wb_text",
+          "x": 200,
+          "y": 258,
+          "text": "Водородные мостики = быстрое копирование кода жизни",
+          "size": 11,
+          "color": "#38bdf8",
+          "blocking": true
+        },
+        {
+          "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 1800,
+          "blocking": false,
+          "position": [
+            -3.4,
+            0.8,
+            6.6
+          ],
+          "lookAt": [
+            0,
+            0,
+            0
+          ],
+          "fov": 46
+        },
+        {
+          "type": "speech",
+          "text": "Такая квантовая настройка прочности идеальна: клетка может аккуратно расстегнуть спираль, как застёжку-молнию, переписать код наследственности и снова застегнуть обратно без разрушений.",
+          "blocking": true
+        }
+      ]
+    },
+    {
+      "id": "s13-blackhole-climax-3d",
+      "title": "Кульминация: Чёрная дыра и горизонт событий",
+      "subtitle": "Радиус Шварцшильда · джеты · аккреционный диск",
+      "background": "webgl",
+      "scene3d": {
+        "clearColor": "#020208",
+        "fogDensity": 0.012,
+        "starfieldCount": 600,
+        "cameraPos": [
+          0,
+          2.4,
+          8.2
+        ],
+        "cameraLookAt": [
+          0,
+          0,
+          0
+        ],
+        "fov": 50,
+        "orbitControls": true,
+        "objects": [
+          {
+            "id": "bh",
+            "kind": "blackhole",
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "label": "Горизонт событий"
+          }
+        ]
+      },
+      "content": {
+        "width": 400,
+        "height": 300,
+        "elements": [
+          {
+            "id": "bh-t",
+            "kind": "text",
+            "attrs": {
+              "x": 200,
+              "y": 28,
+              "text": "ЧЁРНАЯ ДЫРА · rₛ = 2GM / c²",
+              "fill": "#f97316",
+              "font-size": 14,
+              "font-weight": 800,
+              "text-anchor": "middle"
+            }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "transition",
+          "kind": "fade-black",
+          "durationMs": 750,
+          "color": "#000000",
+          "blocking": false
+        },
+        {
+          "type": "speech",
+          "text": "И вот наступает кульминация нашей одиссеи — встреча с самым экстремальным объектом космоса, где ломается привычная реальность. Перед вами чёрная дыра!",
+          "blocking": true
+        },
+        {
+          "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 2400,
+          "blocking": false,
+          "position": [
+            4.8,
+            1.8,
+            5.2
+          ],
+          "lookAt": [
+            0,
+            0,
+            0
+          ],
+          "fov": 42
+        },
+        {
+          "type": "speech",
+          "text": "Когда звезда в десятки раз массивнее Солнца исчерпывает ядерное топливо, внутреннее давление гаснет, и колоссальная тяжесть за доли секунды сминает ядро в точку.",
+          "blocking": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "whoosh",
+          "blocking": false
+        },
+        {
+          "type": "speech",
+          "text": "Если сжать любую массу меньше критического радиуса Шварцшильда — для Земли это размер обычного лесного ореха, — вторая космическая скорость на поверхности достигает скорости света!",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Вокруг образуется невидимая граница — горизонт событий. Всё, что перешагнуло этот порог: вещество, свет, радиосигнал, сама информация — уже никогда не вернётся наружу.",
+          "blocking": true
+        },
+        {
+          "type": "filter",
+          "durationMs": 550,
+          "blocking": false,
+          "invert": 0.92
+        },
+        {
+          "type": "play_sound",
+          "sound": "launch",
+          "blocking": false
+        },
+        {
+          "type": "speech",
+          "text": "Мы видим чёрную дыру благодаря ярчайшему аккреционному диску: падающий газ закручивается, трётся на околосветовых скоростях, раскаляется до миллионов градусов и выбрасывает вдоль полюсов голубые релятивистские джеты!",
+          "blocking": true
+        },
+        {
+          "type": "filter",
+          "durationMs": 650,
+          "blocking": false,
+          "invert": 0
+        },
+        {
+          "type": "wb_text",
+          "x": 200,
+          "y": 256,
+          "text": "Горизонт событий: v₂ = c · время для наблюдателя замирает",
+          "size": 11,
+          "color": "#fde047",
+          "blocking": true
+        },
+        {
+          "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 2000,
+          "blocking": false,
+          "position": [
+            -3.4,
+            3.8,
+            6.2
+          ],
+          "lookAt": [
+            0,
+            0,
+            0
+          ],
+          "fov": 48
+        },
+        {
+          "type": "speech",
+          "text": "А на самой границе горизонта происходит встреча теории относительности и квантов: Стивен Хокинг доказал, что квантовые всплески вакуума уносят частицы энергии, заставляя чёрные дыры медленно испаряться!",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Недавно человечество сделало невозможное: объединив радиотелескопы по всему земному шару в единый виртуальный объектив размером с Землю, астрономы сфотографировали реальную тень чёрной дыры и её сияющий огненный бублик!",
+          "blocking": true
+        }
+      ]
+    },
+    {
+      "id": "s14-quiz-cosmos",
+      "title": "Проверка интуиции №3",
+      "subtitle": "Интерактивное задание · горизонт событий",
+      "background": "stars",
+      "content": {
+        "width": 400,
+        "height": 300,
+        "elements": [
+          {
+            "id": "q3-hdr",
+            "kind": "text",
+            "attrs": {
+              "x": 200,
+              "y": 32,
+              "text": "КОНТРОЛЬНЫЙ ВОПРОС №3",
+              "fill": "#f97316",
+              "font-size": 13,
+              "font-weight": 800,
+              "text-anchor": "middle"
+            }
+          },
+          {
+            "id": "q3-ring",
+            "kind": "circle",
+            "attrs": {
+              "cx": 200,
+              "cy": 142,
+              "r": 50,
+              "fill": "#020617",
+              "stroke": "#f97316",
+              "stroke-width": 3
+            }
+          },
+          {
+            "id": "q3-halo",
+            "kind": "circle",
+            "attrs": {
+              "cx": 200,
+              "cy": 142,
+              "r": 66,
+              "fill": "none",
+              "stroke": "#fbbf24",
+              "stroke-width": 1.5,
+              "stroke-dasharray": "4 5"
+            }
+          },
+          {
+            "id": "q3-q",
+            "kind": "text",
+            "attrs": {
+              "x": 200,
+              "y": 152,
+              "text": "rₛ ?",
+              "fill": "#fde047",
+              "font-size": 22,
               "font-weight": 800,
               "text-anchor": "middle"
             }
@@ -1281,66 +2624,280 @@
       "actions": [
         {
           "type": "ambient_twinkle",
-          "targetId": "q2-badge",
-          "baseOpacity": 0.55,
-          "amplitude": 0.45,
-          "periodMs": 1600
+          "targetId": "q3-halo",
+          "baseOpacity": 0.3,
+          "amplitude": 0.6,
+          "periodMs": 2000
         },
         {
           "type": "speech",
-          "text": "Финальный вопрос о границе чёрной дыры."
+          "text": "Давайте убедимся, что не осталось мифов о чёрных дырах! Многие представляют горизонт событий как твёрдый чёрный шар, о который можно удариться.",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Так что же на самом деле означает радиус Шварцшильда и граница горизонта событий? Выберите точный физический ответ.",
+          "blocking": true
         },
         {
           "type": "wait_user",
-          "prompt": "Астрофизика",
+          "prompt": "Загадка горизонта событий",
           "blocking": true,
           "quiz": {
-            "question": "Что такое горизонт событий чёрной дыры?",
+            "question": "Что именно определяет граница горизонта событий чёрной дыры?",
             "options": [
               {
-                "text": "Твёрдая раскалённая кора в центре дыры",
+                "text": "Это твёрдая каменная поверхность сжатой звезды",
                 "correct": false
               },
               {
-                "text": "Граница, за пределами которой даже свет не может вырваться наружу",
+                "text": "Сфера, с которой даже свет не может вырваться наружу из-за огромной гравитации",
                 "correct": true
               },
               {
-                "text": "Оптический обман телескопов",
+                "text": "Расстояние, на котором исчезает температура",
                 "correct": false
               },
               {
-                "text": "Орбита ближайшей планеты",
+                "text": "Граница, где полностью прекращается притяжение",
                 "correct": false
               }
             ],
-            "hint": "Подумайте о второй космической скорости, равной скорости света.",
-            "explanation": "Горизонт событий — это сфера радиусом Шварцшильда, где скорость убегания достигает скорости света."
+            "hint": "Речь идёт не о твёрдой коре, а о скорости убегания v₂ = c.",
+            "explanation": "Горизонт событий — это чисто геометрическая граница без твёрдой стенки: внутри неё вторая космическая скорость превышает скорость света c."
           }
         },
         {
           "type": "wb_text",
           "x": 200,
-          "y": 230,
-          "text": "F = G·m₁·m₂ / r²  ·  E = h·ν  ·  c = 3·10⁸ м/с",
-          "size": 11,
-          "color": "#22d3ee"
+          "y": 238,
+          "text": "Отлично! Переходим к решению реальной задачи →",
+          "size": 13,
+          "color": "#34d399",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Точно в цель! А теперь от ярких космических картин перейдём к мастерству инженера и решим расчётную задачу шаг за шагом прямо на доске.",
+          "blocking": true
         }
       ]
     },
     {
-      "id": "s11-finale-3d",
-      "title": "Финал: Покрути Вселенную сам",
-      "subtitle": "Свободный 3D-обзор + итоги урока",
+      "id": "s15-practice-problem",
+      "title": "Разбор расчётной задачи",
+      "subtitle": "От условия к числу · проверка размерности",
+      "background": "grid",
+      "content": {
+        "width": 400,
+        "height": 300,
+        "elements": [
+          {
+            "id": "p-hdr",
+            "kind": "text",
+            "attrs": {
+              "x": 200,
+              "y": 24,
+              "text": "ЗАДАЧА: ОРБИТА ВОКРУГ ЭКЗОПЛАНЕТЫ",
+              "fill": "#38bdf8",
+              "font-size": 13,
+              "font-weight": 800,
+              "text-anchor": "middle"
+            }
+          },
+          {
+            "id": "p-card1",
+            "kind": "rect",
+            "attrs": {
+              "x": 24,
+              "y": 40,
+              "width": 352,
+              "height": 52,
+              "rx": 8,
+              "fill": "rgba(15,23,42,0.86)",
+              "stroke": "#334155",
+              "stroke-width": 1.2
+            }
+          },
+          {
+            "id": "p-given",
+            "kind": "text",
+            "attrs": {
+              "x": 36,
+              "y": 61,
+              "text": "Дано: g = 10 м/с²,  R = 6 400 км = 6.4 · 10⁶ м",
+              "fill": "#e2e8f0",
+              "font-size": 12,
+              "font-weight": 700
+            }
+          },
+          {
+            "id": "p-find",
+            "kind": "text",
+            "attrs": {
+              "x": 36,
+              "y": 81,
+              "text": "Найти: первую космическую скорость V₁ — ?",
+              "fill": "#fbbf24",
+              "font-size": 12,
+              "font-weight": 700
+            }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "speech",
+          "text": "Применим наши знания на практике! Представьте, что астрономы открыли каменистую экзопланету. Мы знаем два числа: на её поверхности ускорение падения равно десяти метрам на секунду в квадрате, а радиус шесть тысяч четыреста километров.",
+          "blocking": true
+        },
+        {
+          "type": "spotlight",
+          "targetId": "p-card1",
+          "radius": 120,
+          "blocking": false
+        },
+        {
+          "type": "speech",
+          "text": "С чего начинать любую задачу по физике? Первым делом переводим все величины в систему Си! Шесть тысяч четыреста километров — это шесть целых четыре десятых миллиона метров, то есть на десять в шестой степени.",
+          "blocking": true
+        },
+        {
+          "type": "wb_draw",
+          "path": "M 30 112 L 370 112",
+          "stroke": "#22d3ee",
+          "width": 2,
+          "blocking": true
+        },
+        {
+          "type": "wb_text",
+          "x": 200,
+          "y": 134,
+          "text": "Шаг 1: центростремительное = тяжести ⇒ mV₁²/R = mg",
+          "size": 12,
+          "color": "#22d3ee",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Первый шаг решения: чтобы спутник летел по круговой орбите сразу над атмосферой, сила тяжести эм жэ должна играть роль центростремительной силы — эм вэ квадрат делённое на радиус эр.",
+          "blocking": true
+        },
+        {
+          "type": "wb_text",
+          "x": 200,
+          "y": 160,
+          "text": "Шаг 2: сокращаем массу m ⇒ V₁ = √(g · R)",
+          "size": 13,
+          "color": "#a78bfa",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Второй шаг: видим массу спутника и слева, и справа! Делим обе части на эм — масса благополучно сокращается. Значит, лёгкий зонд и тяжёлая станция летят с одной и той же скоростью!",
+          "blocking": true
+        },
+        {
+          "type": "wb_text",
+          "x": 200,
+          "y": 188,
+          "text": "Шаг 3: V₁ = √(10 · 6.4·10⁶) = √(64 · 10⁶) м/с",
+          "size": 13,
+          "color": "#34d399",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Третий шаг — выводим искомую скорость вэ один: извлекаем квадратный корень из произведения жэ на эр. Подставляем числа: десять умножить на шесть целых четыре десятых миллиона даёт ровно шестьдесят четыре миллиона!",
+          "blocking": true
+        },
+        {
+          "type": "laser",
+          "x": 200,
+          "y": 188,
+          "blocking": false
+        },
+        {
+          "type": "speech",
+          "text": "Обязательно проверяем размерность: метры на секунду в квадрате умножаем на метры, получаем метры в квадрате делить на секунду в квадрате. Под корнем останутся чистые метры в секунду!",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Теперь ваша очередь завершить вычисление: извлеките квадратный корень из шестидесяти четырёх миллионов и выберите ответ.",
+          "blocking": true
+        },
+        {
+          "type": "wait_user",
+          "prompt": "Финальный расчёт задачи",
+          "blocking": true,
+          "quiz": {
+            "question": "Чему равна первая космическая скорость V₁ = √(64 · 10⁶) м/с?",
+            "options": [
+              {
+                "text": "800 м/с (0.8 км/с)",
+                "correct": false
+              },
+              {
+                "text": "8 000 м/с = 8 км/с",
+                "correct": true
+              },
+              {
+                "text": "64 000 м/с = 64 км/с",
+                "correct": false
+              },
+              {
+                "text": "32 км/с",
+                "correct": false
+              }
+            ],
+            "hint": "Корень из 64 равен 8, а корень из 10⁶ равен 10³.",
+            "explanation": "√(64 · 10⁶) = 8 · 10³ м/с = 8 000 м/с, то есть ровно 8 км/с — почти земные 7.9 км/с!"
+          }
+        },
+        {
+          "type": "wb_clear",
+          "blocking": false
+        },
+        {
+          "type": "wb_text",
+          "x": 200,
+          "y": 152,
+          "text": "Ответ: V₁ = √(64 · 10⁶) = 8 000 м/с = 8 км/с ✓",
+          "size": 15,
+          "color": "#34d399",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Именно так! Корень из шестидесяти четырёх — восемь, а корень из миллиона — тысяча. Получаем восемь тысяч метров в секунду, или восемь километров в секунду!",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Запомните этот приём на все контрольные: всегда сначала выводите общую буквенную формулу, проверяйте размерность единиц измерения, а числа подставляйте только в самом конце — так ошибиться почти невозможно!",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Запомните этот приём на все контрольные: всегда сначала выводите общую буквенную формулу, проверяйте размерность единиц измерения, а числа подставляйте только в самом конце — так ошибиться почти невозможно!",
+          "blocking": true
+        }
+      ]
+    },
+    {
+      "id": "s16-finale-3d",
+      "title": "Конспект курса и финал в 3D",
+      "subtitle": "Все миры в одной сцене · покрути модели пальцем",
       "background": "webgl",
       "scene3d": {
-        "clearColor": "#030614",
-        "fogDensity": 0.012,
-        "starfieldCount": 800,
+        "clearColor": "#040819",
+        "fogDensity": 0.015,
+        "starfieldCount": 540,
         "cameraPos": [
           0,
-          4.8,
-          12.5
+          3.2,
+          10.6
         ],
         "cameraLookAt": [
           0,
@@ -1354,31 +2911,34 @@
             "id": "final-sys",
             "kind": "planetSystem",
             "position": [
-              -2.6,
-              0,
+              -2.8,
+              0.2,
               0
             ],
-            "scale": 0.72
+            "scale": 0.68,
+            "label": "Космос"
           },
           {
             "id": "final-atom",
             "kind": "atom",
             "position": [
               3.1,
-              0.5,
-              0
+              0.6,
+              -0.4
             ],
-            "scale": 0.65
+            "scale": 0.62,
+            "label": "Кванты"
           },
           {
             "id": "final-pend",
             "kind": "pendulum",
             "position": [
-              0,
-              -0.4,
+              0.1,
+              -0.5,
               3.2
             ],
-            "scale": 0.55
+            "scale": 0.52,
+            "label": "Колебания"
           }
         ]
       },
@@ -1391,11 +2951,64 @@
             "kind": "text",
             "attrs": {
               "x": 200,
-              "y": 34,
-              "text": "ВСЕ ЗАКОНЫ — В ОДНОЙ СЦЕНЕ",
+              "y": 24,
+              "text": "ГЛАВНЫЙ КОНСПЕКТ ОДИССЕИ",
               "fill": "#22d3ee",
-              "font-size": 16,
+              "font-size": 15,
               "font-weight": 800,
+              "text-anchor": "middle"
+            }
+          },
+          {
+            "id": "fin-box",
+            "kind": "rect",
+            "attrs": {
+              "x": 18,
+              "y": 36,
+              "width": 364,
+              "height": 64,
+              "rx": 10,
+              "fill": "rgba(5,8,24,0.80)",
+              "stroke": "#38bdf8",
+              "stroke-width": 1.2
+            }
+          },
+          {
+            "id": "fin-f1",
+            "kind": "text",
+            "attrs": {
+              "x": 200,
+              "y": 55,
+              "text": "F = G·m₁·m₂/r²   |   V₁ = √(g·R)   |   T = 2π√(L/g)",
+              "fill": "#fbbf24",
+              "font-size": 11,
+              "font-weight": 700,
+              "text-anchor": "middle"
+            }
+          },
+          {
+            "id": "fin-f2",
+            "kind": "text",
+            "attrs": {
+              "x": 200,
+              "y": 74,
+              "text": "c = λ·ν   |   E = h·ν   |   rₛ = 2GM/c²",
+              "fill": "#34d399",
+              "font-size": 11,
+              "font-weight": 700,
+              "text-anchor": "middle"
+            }
+          },
+          {
+            "id": "fin-f3",
+            "kind": "text",
+            "attrs": {
+              "x": 200,
+              "y": 92,
+              "text": "ДЗ: рассчитай V₁ для Луны (g = 1.6 м/с², R = 1740 км)",
+              "fill": "#e2e8f0",
+              "font-size": 10,
+              "font-weight": 600,
               "text-anchor": "middle"
             }
           },
@@ -1404,8 +3017,8 @@
             "kind": "text",
             "attrs": {
               "x": 200,
-              "y": 274,
-              "text": "Потяни экран пальцем, чтобы рассмотреть 3D-модели",
+              "y": 278,
+              "text": "Потяни экран пальцем, чтобы рассмотреть 3D-миры",
               "fill": "#fde047",
               "font-size": 11,
               "font-weight": 700,
@@ -1418,31 +3031,88 @@
         {
           "type": "transition",
           "kind": "iris",
-          "durationMs": 800
+          "durationMs": 850,
+          "color": "#040819",
+          "blocking": false
         },
         {
           "type": "speech",
-          "text": "От планет и маятника до квантового атома — теперь любые уроки в формате JSON могут оживать в 2D и 3D."
+          "text": "Мы собрали в единой 3D-сцене сразу три масштаба реальности: планеты на орбитах, механический маятник и квантовый атом, а на доске сверху выписали главный конспект всей нашей одиссеи.",
+          "blocking": true
         },
         {
           "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 2600,
+          "blocking": false,
           "position": [
-            5.5,
-            4,
-            10.5
+            5.4,
+            4.2,
+            9.8
           ],
           "lookAt": [
             0,
             0,
             0
           ],
-          "fov": 46,
-          "durationMs": 2600,
-          "ease": "easeInOutCubic"
+          "fov": 46
+        },
+        {
+          "type": "speech",
+          "text": "Повторим шесть главных идей. Первая — закон всемирного тяготения с обратным квадратом расстояния. Вторая — орбита как вечное падение с первой космической скоростью.",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Третья — маятник с периодом, независимым от массы. Четвёртая — свет как электромагнитная волна, распадающаяся в призме. Пятая — квантовые орбиты и фотоны. И шестая — чёрные дыры.",
+          "blocking": true
+        },
+        {
+          "type": "scene3d_camera",
+          "ease": "easeInOutCubic",
+          "durationMs": 2400,
+          "blocking": false,
+          "position": [
+            -4.6,
+            3,
+            9.4
+          ],
+          "lookAt": [
+            0,
+            0,
+            0
+          ],
+          "fov": 48
+        },
+        {
+          "type": "speech",
+          "text": "Возьмите с собой простое домашнее задание: по формуле корень из произведения жэ на эр вычислите первую космическую скорость у поверхности Луны!",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Подсказка: лунное ускорение жэ равно одной целой шести десятым метра на секунду в квадрате, а радиус Луны — тысяча семьсот сорок километров. Получится около одного целого семи десятых километра в секунду.",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Видите разницу? Чтобы покинуть Землю, требуется почти восемь километров в секунду, а со слабенькой Луны взлететь в космос в четыре с половиной раза легче! Вот почему лунный модуль Аполлона стартовал с Луны таким маленьким двигателем.",
+          "blocking": true
         },
         {
           "type": "play_sound",
-          "sound": "ding"
+          "sound": "ding",
+          "blocking": false
+        },
+        {
+          "type": "speech",
+          "text": "Вы блестяще прошли весь тридцатиминутный курс! Покрутите 3D-модели на экране или создайте свой собственный интерактивный урок в конструкторе. До встречи на следующих занятиях!",
+          "blocking": true
+        },
+        {
+          "type": "speech",
+          "text": "Желаю вам смелых гипотез, ясных формул и настоящего удовольствия от познания того, как устроен наш удивительный мир!",
+          "blocking": true
         }
       ]
     }
