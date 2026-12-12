@@ -6,6 +6,7 @@ export type TtsOutcome = { status: 'ok' | 'error' | 'cancelled'; message?: strin
 class TtsService {
   private ready = false;
   private warming: Promise<void> | null = null;
+  private stopChain: Promise<void> = Promise.resolve();
   private currentVoice: TtsVoiceId = 'irina';
   private listenerBound = false;
   private resolveMap = new Map<number, (r: TtsOutcome) => void>();
@@ -31,6 +32,7 @@ class TtsService {
 
   async speakAndAwait(text: string, voiceId: TtsVoiceId, speed: number, genId: number, timeoutMs = 20000): Promise<TtsOutcome> {
     if (!text.trim()) return { status: 'ok' };
+    await this.stopChain;
     if (!isNativePlatform()) return this.webSpeak(text, speed, timeoutMs);
     await this.warmup(voiceId);
     return new Promise<TtsOutcome>((resolve) => {
@@ -51,12 +53,20 @@ class TtsService {
     });
   }
 
-  async stop(): Promise<void> {
-    if (isNativePlatform()) {
-      try { await VS25Native.stopTts(); } catch { /* noop */ }
-    } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+  stop(): Promise<void> {
+    const pending = Array.from(this.resolveMap.values());
+    this.resolveMap.clear();
+    pending.forEach((r) => r({ status: 'cancelled' }));
+
+    const run = async () => {
+      if (isNativePlatform()) {
+        try { await VS25Native.stopTts(); } catch { /* noop */ }
+      } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+    this.stopChain = this.stopChain.then(run, run);
+    return this.stopChain;
   }
 
   private async webSpeak(text: string, speed: number, timeoutMs: number): Promise<TtsOutcome> {

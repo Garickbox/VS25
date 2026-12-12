@@ -502,7 +502,8 @@ export class ThreeStageController {
       }
       if (spec.label) {
         const sprite = makeLabelSprite(spec.label, maxAniso);
-        sprite.position.set(0, (spec.radius || 1) + 0.85, 0);
+        const yOff = spec.kind === 'dna' ? 3.25 : spec.kind === 'prism' ? 2.05 : (spec.radius || 1) + 0.95;
+        sprite.position.set(0, yOff, 0);
         entry.node.add(sprite);
       }
       this.objects.set(spec.id, entry);

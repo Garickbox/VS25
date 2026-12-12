@@ -139,6 +139,7 @@ function createSvgElement(
 export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish }: PlayerProps) {
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [slideIdx, setSlideIdx] = useState(0);
+  const [restartSeq, setRestartSeq] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
@@ -297,16 +298,7 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
   goNextRef.current = () => {
     if (!lesson) return;
     void ttsService.stop();
-    setSlideIdx((i) => {
-      if (i >= lesson.slides.length - 1) return i;
-      const dur = prefersReducedMotion() ? 0 : 280;
-      setFadeOverlay({ opacity: 1, ms: dur, color: '#050818' });
-      const t = window.setTimeout(() => {
-        setFadeOverlay({ opacity: 0, ms: dur, color: '#050818' });
-      }, dur + 40);
-      transitionTimersRef.current.push(t);
-      return i + 1;
-    });
+    setSlideIdx((i) => (i >= lesson.slides.length - 1 ? i : i + 1));
   };
 
   useEffect(() => {
@@ -333,9 +325,9 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
     setWebglError(null);
     setStageFilter(DEFAULT_FILTER);
     setStageTransitionStyle({});
+    setFadeOverlay({ opacity: 0, ms: 220, color: '#050818' });
     setIrisOverlay({ active: false, pct: 120, color: '#050818' });
     if (stageWrapRef.current) stageWrapRef.current.style.transform = '';
-    void ttsService.stop();
 
     const svg = svgRef.current;
     svg.innerHTML = '';
@@ -469,7 +461,9 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
     );
     clockRef.current = clock;
     clock.load(slide);
-    clock.play();
+    void ttsService.stop().catch(() => {}).finally(() => {
+      if (!cancelled) clock.play();
+    });
     setPaused(false);
     pausedRef.current = false;
     sceneTimeRef.current = 0;
@@ -538,7 +532,7 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       void ttsService.stop();
     };
-  }, [lesson, slideIdx]);
+  }, [lesson, slideIdx, restartSeq]);
 
   const togglePause = () => {
     if (!clockRef.current || waitingUser) return;
@@ -565,10 +559,8 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
     setWaitingUser(null);
     void ttsService.stop();
     setSlideIdx(0);
+    setRestartSeq((n) => n + 1);
     setPaused(false);
-    setFadeOverlay({ opacity: 1, ms: 320, color: '#050818' });
-    const t = window.setTimeout(() => setFadeOverlay({ opacity: 0, ms: 320, color: '#050818' }), 350);
-    transitionTimersRef.current.push(t);
   };
 
   const stepSlide = (delta: number) => {
@@ -671,13 +663,14 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
       </div>
 
       {/* Stage Viewport */}
-      <div style={{ flex: 1, position: 'relative', overflow: 'hidden', minHeight: 0 }}>
+      <div style={{ flex: 1, position: 'relative', overflow: 'hidden', minHeight: 0, isolation: 'isolate' }}>
         {/* Persistent Three.js WebGL layer — NEVER uses display:none, clipPath, or CSS filter on self/parent */}
         <div
           ref={webglMountRef}
           style={{
             position: 'absolute',
             inset: 0,
+            zIndex: isWebgl ? 1 : -1,
             visibility: isWebgl ? 'visible' : 'hidden',
             opacity: isWebgl ? 1 : 0,
             pointerEvents: isWebgl ? 'auto' : 'none',
@@ -775,29 +768,7 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
           </div>
         )}
 
-        {/* Live speech subtitle bar */}
-        {caption && !waitingUser && (
-          <div
-            style={{
-              position: 'absolute',
-              left: 12,
-              right: 12,
-              bottom: 10,
-              padding: '7px 12px',
-              borderRadius: 10,
-              background: 'rgba(5, 8, 24, 0.82)',
-              border: '1px solid rgba(56, 189, 248, 0.3)',
-              fontSize: 12,
-              lineHeight: 1.35,
-              color: '#f1f5f9',
-              textAlign: 'center',
-              pointerEvents: 'none',
-              zIndex: 5,
-            }}
-          >
-            {caption}
-          </div>
-        )}
+
 
         {/* Transition black/color fade overlay */}
         <div
@@ -845,6 +816,42 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
         {/* Interactive wait_user / quiz card */}
         {waitingUser && (
           <QuizOverlay action={waitingUser} onContinue={handleContinueFromQuiz} />
+        )}
+      </div>
+
+      {/* Dedicated subtitle bar (fixed height prevents WebGL resize jitter and stage overlap) */}
+      <div
+        style={{
+          height: 44,
+          padding: '0 14px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'rgba(5, 8, 24, 0.94)',
+          borderTop: '1px solid rgba(56, 189, 248, 0.16)',
+          zIndex: 4,
+          overflow: 'hidden',
+        }}
+      >
+        {caption && !waitingUser ? (
+          <div
+            style={{
+              fontSize: 11.5,
+              lineHeight: 1.28,
+              color: '#f1f5f9',
+              textAlign: 'center',
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+            }}
+          >
+            {caption}
+          </div>
+        ) : (
+          <div style={{ fontSize: 11, color: '#475569' }}>
+            {waitingUser ? 'Ожидается ответ ученика…' : ''}
+          </div>
         )}
       </div>
 

@@ -122,6 +122,7 @@ class TtsEngineManager(
                     AudioManager.AUDIO_SESSION_ID_GENERATE
                 )
                 currentTrack = track
+                val playStartMs = System.currentTimeMillis()
                 track.play()
                 onEvent("started", genId, voiceId, null, null)
 
@@ -135,6 +136,13 @@ class TtsEngineManager(
                     offset += written
                 }
 
+                // Append short silence tail so Android AudioTrack drains the final syllable cleanly
+                if (activeGenId.get() == genId) {
+                    val tailFrames = (sr * 160 / 1000).coerceAtLeast(1024)
+                    val silence = ShortArray(tailFrames)
+                    track.write(silence, 0, silence.size, AudioTrack.WRITE_BLOCKING)
+                }
+
                 if (activeGenId.get() != genId) {
                     releaseTrack(track)
                     onEvent("cancelled", genId, voiceId, null, null)
@@ -142,19 +150,7 @@ class TtsEngineManager(
                 }
 
                 val durMs = ((totalFrames.toDouble() / sr) * 1000.0).toLong()
-                Vs25Logger.log(
-                    context,
-                    "INFO",
-                    "TTS",
-                    "Played PCM16 frames=$totalFrames sr=$sr durMs=$durMs pitch=$clampedPitch timbre=$timbre deHiss=$deHiss"
-                )
-
-                try {
-                    track.stop()
-                } catch (_: Exception) {
-                }
-
-                val waitDeadline = System.currentTimeMillis() + durMs + 1500L
+                val waitDeadline = playStartMs + durMs + 650L
                 while (activeGenId.get() == genId && System.currentTimeMillis() < waitDeadline) {
                     val head = try {
                         track.playbackHeadPosition.toLong()
@@ -162,8 +158,20 @@ class TtsEngineManager(
                         totalFrames
                     }
                     if (head >= totalFrames) break
-                    Thread.sleep(25)
+                    Thread.sleep(20)
                 }
+
+                try {
+                    track.stop()
+                } catch (_: Exception) {
+                }
+
+                Vs25Logger.log(
+                    context,
+                    "INFO",
+                    "TTS",
+                    "Played PCM16 frames=$totalFrames sr=$sr durMs=$durMs pitch=$clampedPitch timbre=$timbre deHiss=$deHiss"
+                )
 
                 releaseTrack(track)
                 if (activeGenId.get() == genId) {
@@ -180,13 +188,14 @@ class TtsEngineManager(
     }
 
     fun stop(): Long {
-        val gen = activeGenId.incrementAndGet()
+        val gen = -kotlin.math.abs(System.nanoTime())
+        activeGenId.set(gen)
         stopTrackOnly()
         return gen
     }
 
     fun release() {
-        activeGenId.incrementAndGet()
+        activeGenId.set(-kotlin.math.abs(System.nanoTime()))
         stopTrackOnly()
         tts?.release()
         tts = null

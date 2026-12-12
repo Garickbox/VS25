@@ -36,6 +36,7 @@ interface ActiveSpeechGate {
   startMs: number;
   endMs: number;
   settled: boolean;
+  audioCompleted: boolean;
   canFastForward: boolean;
   gateGen: number;
   replay?: () => Promise<SpeechGateOutcome>;
@@ -58,7 +59,7 @@ function estimateDuration(a: Action): number {
   switch (a.type) {
     case 'speech': {
       const words = a.text.split(/\s+/).filter(Boolean).length;
-      return Math.max(1800, words * 390 + 500);
+      return Math.max(2000, words * 450 + 500);
     }
     case 'wb_draw':
       return reduced ? 0 : 800;
@@ -143,13 +144,14 @@ export class TimelineClock {
         if (this.generation !== myClockGen || this.gateCounter !== myGateGen) return;
         if (this.activeGate !== gate) return;
         if (res.status === 'ok') {
+          gate.audioCompleted = true;
           this.breathTimer = setTimeout(() => {
             this.breathTimer = null;
             if (this.generation !== myClockGen || this.gateCounter !== myGateGen) return;
             if (this.activeGate !== gate) return;
             gate.settled = true;
             gate.canFastForward = true;
-          }, 220);
+          }, 160);
         } else {
           gate.settled = true;
           gate.canFastForward = false;
@@ -215,6 +217,7 @@ export class TimelineClock {
               startMs: seg.startMs,
               endMs: seg.endMs,
               settled: false,
+              audioCompleted: false,
               canFastForward: false,
               gateGen: ++this.gateCounter,
               replay: handle.replaySpeech,
@@ -253,8 +256,14 @@ export class TimelineClock {
       this.status = 'paused';
       this.pausedAt = this.startPerf ? performance.now() - this.startPerf : this.pausedAt;
       if (this.activeGate && !this.activeGate.settled) {
-        // Invalidate current pending promise so stopTts() cancellation doesn't settle the gate
-        this.gateCounter++;
+        if (this.activeGate.audioCompleted) {
+          // Speech already finished playing; only breath timer was pending
+          this.activeGate.settled = true;
+          this.activeGate.canFastForward = true;
+        } else {
+          // Invalidate current pending promise so stopTts() cancellation doesn't settle the gate
+          this.gateCounter++;
+        }
       }
       this.onTick(this.snapshot(this.pausedAt));
     }

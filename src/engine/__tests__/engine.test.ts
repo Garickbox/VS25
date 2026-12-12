@@ -150,4 +150,66 @@ describe('VS25 OpenMAIC engine', () => {
       }),
     ).toThrow();
   });
+
+  it('pause во время breath-паузы после завершения речи не повторяет уже сказанную реплику на resume', async () => {
+    let now = 0;
+    const rafQueue: Array<() => void> = [];
+    vi.stubGlobal('performance', { now: () => now });
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+
+    let resolveFirst!: (v: SpeechGateOutcome) => void;
+    let replayCalls = 0;
+    const firedTypes: string[] = [];
+
+    const slide: Slide = {
+      id: 'breath-pause',
+      title: 'breath',
+      background: 'none',
+      content: { width: 400, height: 300, elements: [] },
+      actions: [
+        { type: 'speech', text: 'Первая реплика', blocking: true },
+        { type: 'speech', text: 'Вторая реплика', blocking: true },
+      ],
+    };
+
+    const clock = new TimelineClock(
+      () => {},
+      (seg) => {
+        firedTypes.push(seg.action.type + ':' + (seg.action.type === 'speech' ? seg.action.text : ''));
+        if (firedTypes.length === 1) {
+          return {
+            waitForSpeech: new Promise<SpeechGateOutcome>((r) => {
+              resolveFirst = r;
+            }),
+            replaySpeech: () => {
+              replayCalls++;
+              return Promise.resolve({ status: 'ok' });
+            },
+          };
+        }
+        return { waitForSpeech: Promise.resolve({ status: 'ok' }) };
+      },
+    );
+
+    clock.load(slide);
+    clock.play();
+    rafQueue.shift()?.();
+
+    resolveFirst({ status: 'ok' });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    clock.pause();
+    clock.resume();
+    expect(replayCalls).toBe(0);
+
+    now = 3000;
+    rafQueue.shift()?.();
+    expect(firedTypes).toHaveLength(2);
+    clock.destroy();
+  });
 });

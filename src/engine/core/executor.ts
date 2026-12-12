@@ -107,7 +107,7 @@ let speechGenCounter = 1;
 function playSpeech(text: string): Promise<SpeechGateOutcome> {
   const genId = speechGenCounter++;
   const words = text.split(/\s+/).filter(Boolean).length;
-  const timeoutMs = Math.max(40000, words * 1100 + 15000);
+  const timeoutMs = Math.max(45000, words * 1200 + 15000);
   return ttsService.speakAndAwait(text, 'irina', 1.12, genId, timeoutMs);
 }
 
@@ -272,7 +272,7 @@ export function executeAction(
       dim.setAttribute('width', String(w + 800));
       dim.setAttribute('height', String(h + 600));
       dim.setAttribute('fill', '#000');
-      dim.setAttribute('opacity', '0.62');
+      dim.setAttribute('opacity', '0.40');
       dim.setAttribute('mask', `url(#${mask.id})`);
       svg.appendChild(dim);
       const tid = window.setTimeout(() => {
