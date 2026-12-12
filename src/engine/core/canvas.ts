@@ -118,6 +118,12 @@ export function renderCanvas(
 
   for (const p of state.particles) {
     const { action, startedAt, seed } = p;
+    const ageMs = now - startedAt;
+    if (action.durationMs !== undefined && ageMs > action.durationMs) continue;
+    const lifeAlpha =
+      action.durationMs !== undefined && ageMs > action.durationMs * 0.65
+        ? Math.max(0, 1 - (ageMs - action.durationMs * 0.65) / (action.durationMs * 0.35))
+        : 1;
     const path = action.path;
     const totalLen = path.length;
     if (totalLen < 2) continue;
@@ -160,7 +166,7 @@ export function renderCanvas(
         const segT2 = segLens[seg2] > 0 ? (back - acc2) / segLens[seg2] : 0;
         const x2 = lerp(path[seg2][0], path[seg2 + 1][0], segT2);
         const y2 = lerp(path[seg2][1], path[seg2 + 1][1], segT2);
-        const alpha = (1 - k / 5) * 0.4;
+        const alpha = (1 - k / 5) * 0.4 * lifeAlpha;
         ctx.fillStyle = `rgba(${rr},${gg},${bb},${alpha})`;
         ctx.beginPath();
         ctx.arc(x2, y2, s.size * (1 - k * 0.1), 0, Math.PI * 2);
@@ -169,13 +175,13 @@ export function renderCanvas(
 
       const glowR = s.size * 3;
       const grad = ctx.createRadialGradient(x, y, 0, x, y, glowR);
-      grad.addColorStop(0, `rgba(${rr},${gg},${bb},0.9)`);
-      grad.addColorStop(0.5, `rgba(${rr},${gg},${bb},0.35)`);
+      grad.addColorStop(0, `rgba(${rr},${gg},${bb},${0.9 * lifeAlpha})`);
+      grad.addColorStop(0.5, `rgba(${rr},${gg},${bb},${0.35 * lifeAlpha})`);
       grad.addColorStop(1, `rgba(${rr},${gg},${bb},0)`);
       ctx.fillStyle = grad;
       ctx.fillRect(x - glowR, y - glowR, glowR * 2, glowR * 2);
 
-      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.fillStyle = `rgba(255,255,255,${0.95 * lifeAlpha})`;
       ctx.beginPath();
       ctx.arc(x, y, s.size, 0, Math.PI * 2);
       ctx.fill();

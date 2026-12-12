@@ -869,56 +869,75 @@ export class ThreeStageController {
     };
   }
 
-  // Composite 3: Solar System + Asteroid Belt
+  // Composite 3: Volumetric 3D Solar System + Inclined Orbits + Asteroid Belt
   private createPlanetSystem(spec: Scene3dObject, maxAniso: number): Animated3dEntry {
     const group = new THREE.Group();
 
     const sunTex = makeStripeTexture(['#fef08a', '#fbbf24', '#f97316', '#fbbf24'], maxAniso, 0.16);
     const sun = new THREE.Mesh(
-      new THREE.SphereGeometry(1.1, 36, 28),
+      new THREE.SphereGeometry(1.12, 36, 28),
       new THREE.MeshStandardMaterial({
         map: sunTex,
         emissive: 0xf59e0b,
         emissiveMap: sunTex,
-        emissiveIntensity: 1.7,
-        roughness: 0.35,
+        emissiveIntensity: 1.8,
+        roughness: 0.3,
       }),
     );
     group.add(sun);
 
-    const corona = new THREE.Mesh(
-      new THREE.SphereGeometry(1.32, 32, 24),
+    const coronaInner = new THREE.Mesh(
+      new THREE.SphereGeometry(1.34, 32, 24),
       new THREE.MeshBasicMaterial({
         color: 0xfbbf24,
         transparent: true,
-        opacity: 0.16,
+        opacity: 0.22,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       }),
     );
-    group.add(corona);
+    const coronaOuter = new THREE.Mesh(
+      new THREE.SphereGeometry(1.72, 28, 20),
+      new THREE.MeshBasicMaterial({
+        color: 0xf97316,
+        transparent: true,
+        opacity: 0.09,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    group.add(coronaInner, coronaOuter);
 
-    const sunLight = new THREE.PointLight(0xfde68a, 6, 30);
+    const sunLight = new THREE.PointLight(0xfde68a, 6.5, 32);
     group.add(sunLight);
 
     const earthTex = makeStripeTexture(['#1d4ed8', '#0284c7', '#15803d', '#0369a1', '#e0f2fe'], maxAniso, 0.12);
     const jupiterTex = makeStripeTexture(['#fde68a', '#d97706', '#9a3412', '#f59e0b', '#fef3c7'], maxAniso, 0.1);
 
-    const planets: { pivot: THREE.Group; mesh: THREE.Object3D; speed: number }[] = [];
+    const planets: {
+      pivot: THREE.Group;
+      mesh: THREE.Object3D;
+      moonPivot?: THREE.Group;
+      speed: number;
+    }[] = [];
 
     const specs = [
-      { r: 2.1, size: 0.22, color: 0xf43f5e, speed: 1.3, tex: null, ring: false, moon: false },
-      { r: 3.3, size: 0.34, color: 0x38bdf8, speed: 0.82, tex: earthTex, ring: false, moon: true },
-      { r: 4.9, size: 0.52, color: 0xfbbf24, speed: 0.45, tex: jupiterTex, ring: true, moon: false },
+      { r: 2.05, size: 0.23, color: 0xf43f5e, orbitColor: 0xfb7185, speed: 1.25, tex: null, ring: false, moon: false, tiltX: 0.24, tiltZ: -0.18 },
+      { r: 3.25, size: 0.35, color: 0x38bdf8, orbitColor: 0x38bdf8, speed: 0.8, tex: earthTex, ring: false, moon: true, tiltX: -0.14, tiltZ: 0.22 },
+      { r: 4.85, size: 0.54, color: 0xfbbf24, orbitColor: 0xf59e0b, speed: 0.44, tex: jupiterTex, ring: true, moon: false, tiltX: 0.22, tiltZ: 0.15 },
     ];
 
     specs.forEach((p) => {
+      const plane = new THREE.Group();
+      plane.rotation.set(p.tiltX, 0, p.tiltZ);
+      group.add(plane);
+
       const orbitLine = new THREE.Mesh(
-        new THREE.TorusGeometry(p.r, 0.012, 8, 96),
-        new THREE.MeshBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.55 }),
+        new THREE.TorusGeometry(p.r, 0.016, 10, 96),
+        new THREE.MeshBasicMaterial({ color: p.orbitColor, transparent: true, opacity: 0.48 }),
       );
       orbitLine.rotation.x = Math.PI / 2;
-      group.add(orbitLine);
+      plane.add(orbitLine);
 
       const pivot = new THREE.Group();
       const body = new THREE.Mesh(
@@ -926,8 +945,8 @@ export class ThreeStageController {
         new THREE.MeshStandardMaterial({
           map: p.tex ?? undefined,
           color: p.tex ? 0xffffff : p.color,
-          roughness: p.tex ? 0.55 : 0.4,
-          metalness: 0.15,
+          roughness: p.tex ? 0.5 : 0.35,
+          metalness: 0.18,
         }),
       );
       body.position.x = p.r;
@@ -936,63 +955,77 @@ export class ThreeStageController {
 
       if (p.ring) {
         const satRing = new THREE.Mesh(
-          new THREE.RingGeometry(p.size * 1.35, p.size * 2.25, 48),
+          new THREE.RingGeometry(p.size * 1.35, p.size * 2.3, 48),
           new THREE.MeshStandardMaterial({
             color: 0xfde68a,
-            roughness: 0.6,
+            roughness: 0.55,
             side: THREE.DoubleSide,
             transparent: true,
-            opacity: 0.72,
+            opacity: 0.78,
           }),
         );
-        satRing.rotation.x = Math.PI * 0.38;
+        satRing.rotation.set(Math.PI * 0.36, 0.2, 0);
         body.add(satRing);
       }
 
+      let moonPivot: THREE.Group | undefined;
       if (p.moon) {
-        const moon = new THREE.Mesh(
-          new THREE.SphereGeometry(0.1, 14, 12),
-          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 }),
+        const moonOrbit = new THREE.Mesh(
+          new THREE.TorusGeometry(0.68, 0.008, 6, 40),
+          new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.4 }),
         );
-        moon.position.set(0.65, 0.12, 0);
-        body.add(moon);
+        moonOrbit.rotation.set(Math.PI / 2 + 0.35, 0, 0);
+        body.add(moonOrbit);
+
+        moonPivot = new THREE.Group();
+        moonPivot.rotation.x = 0.35;
+        const moon = new THREE.Mesh(
+          new THREE.SphereGeometry(0.11, 14, 12),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 }),
+        );
+        moon.position.set(0.68, 0, 0);
+        moonPivot.add(moon);
+        body.add(moonPivot);
       }
 
       pivot.add(body);
-      group.add(pivot);
-      planets.push({ pivot, mesh: body, speed: p.speed });
+      plane.add(pivot);
+      planets.push({ pivot, mesh: body, moonPivot, speed: p.speed });
     });
 
-    // Instanced asteroid belt
-    const beltCount = 140;
+    // Inclined 3D Asteroid belt
+    const beltCount = 240;
     const belt = new THREE.InstancedMesh(
-      new THREE.DodecahedronGeometry(0.06, 0),
-      new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85, metalness: 0.2 }),
+      new THREE.DodecahedronGeometry(0.065, 0),
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.82, metalness: 0.25 }),
       beltCount,
     );
     for (let i = 0; i < beltCount; i++) {
-      const a = (i / beltCount) * Math.PI * 2 + Math.random() * 0.2;
-      const rad = 3.9 + Math.random() * 0.45;
-      _dummy.position.set(Math.cos(a) * rad, (Math.random() - 0.5) * 0.22, Math.sin(a) * rad);
+      const a = (i / beltCount) * Math.PI * 2 + Math.random() * 0.25;
+      const rad = 3.85 + Math.random() * 0.5;
+      _dummy.position.set(Math.cos(a) * rad, (Math.random() - 0.5) * 0.42, Math.sin(a) * rad);
       _dummy.rotation.set(Math.random() * 3, Math.random() * 3, 0);
-      _dummy.scale.setScalar(0.6 + Math.random() * 1.1);
+      _dummy.scale.setScalar(0.65 + Math.random() * 1.15);
       _dummy.updateMatrix();
       belt.setMatrixAt(i, _dummy.matrix);
     }
     belt.instanceMatrix.needsUpdate = true;
     belt.computeBoundingSphere();
+    belt.rotation.set(0.14, 0, -0.1);
     group.add(belt);
 
     return {
       node: group,
       spec,
       customUpdate: (elapsedSec) => {
-        sun.rotation.y = elapsedSec * 0.25;
-        corona.scale.setScalar(1 + 0.04 * Math.sin(elapsedSec * 2.5));
-        belt.rotation.y = elapsedSec * 0.14;
+        sun.rotation.y = elapsedSec * 0.28;
+        coronaInner.scale.setScalar(1 + 0.05 * Math.sin(elapsedSec * 2.4));
+        coronaOuter.scale.setScalar(1 + 0.07 * Math.cos(elapsedSec * 1.8));
+        belt.rotation.y = elapsedSec * 0.16;
         planets.forEach((p, idx) => {
           p.pivot.rotation.y = elapsedSec * p.speed + idx * 1.7;
           p.mesh.rotation.y = elapsedSec * 1.2;
+          if (p.moonPivot) p.moonPivot.rotation.y = elapsedSec * 2.6;
         });
       },
     };

@@ -104,11 +104,11 @@ function getAudio(): AudioContext | null {
 }
 
 let speechGenCounter = 1;
-function playSpeech(text: string): Promise<SpeechGateOutcome> {
+function playSpeech(text: string, onStart?: (durationMs?: number) => void): Promise<SpeechGateOutcome> {
   const genId = speechGenCounter++;
   const words = text.split(/\s+/).filter(Boolean).length;
-  const timeoutMs = Math.max(45000, words * 1200 + 15000);
-  return ttsService.speakAndAwait(text, 'irina', 1.12, genId, timeoutMs);
+  const timeoutMs = Math.max(45000, words * 1400 + 15000);
+  return ttsService.speakAndAwait(text, 'irina', 1.12, genId, timeoutMs, onStart);
 }
 
 export function playSound(kind: string) {
@@ -168,12 +168,20 @@ export function executeAction(
 
     case 'speech': {
       state.callbacks.onSpeechCaption?.(action.text);
-      const waitForSpeech = playSpeech(action.text);
+      let startCb: ((dur: number) => void) | undefined;
+      const waitForSpeech = playSpeech(action.text, (dur) => {
+        if (dur && dur > 0) startCb?.(dur);
+      });
       return {
         waitForSpeech,
+        onSpeechStart: (cb) => {
+          startCb = cb;
+        },
         replaySpeech: () => {
           state.callbacks.onSpeechCaption?.(action.text);
-          return playSpeech(action.text);
+          return playSpeech(action.text, (dur) => {
+            if (dur && dur > 0) startCb?.(dur);
+          });
         },
       };
     }
@@ -372,6 +380,31 @@ export function executeAction(
       t.setAttribute('data-wb', '1');
       t.textContent = action.text;
       svg.appendChild(t);
+      if (!reduced) {
+        try {
+          const bbox = t.getBBox();
+          const clipId = `wb-clip-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+          const cp = document.createElementNS(NS, 'clipPath');
+          cp.setAttribute('id', clipId);
+          cp.setAttribute('data-wb', '1');
+          const r = document.createElementNS(NS, 'rect');
+          const targetW = Math.max(24, bbox.width + 18);
+          r.setAttribute('x', String(bbox.x - 9));
+          r.setAttribute('y', String(bbox.y - 6));
+          r.setAttribute('width', '0');
+          r.setAttribute('height', String(Math.max(16, bbox.height + 12)));
+          r.style.transition = 'width 0.52s cubic-bezier(0.22, 1, 0.36, 1)';
+          cp.appendChild(r);
+          svg.appendChild(cp);
+          t.setAttribute('clip-path', `url(#${clipId})`);
+          r.getBoundingClientRect();
+          requestAnimationFrame(() => {
+            r.setAttribute('width', String(targetW));
+          });
+        } catch {
+          /* fallback cleanly if getBBox unavailable */
+        }
+      }
       break;
     }
 

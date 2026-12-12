@@ -19,6 +19,14 @@ export interface VS25NativePlugin {
     deHiss?: boolean;
     generationId: number;
   }): Promise<{ queued: boolean; generationId: number }>;
+  preloadPhrase?(options: {
+    text: string;
+    voiceId: string;
+    speed?: number;
+    pitchSemitones?: number;
+    timbre?: number;
+    deHiss?: boolean;
+  }): Promise<void>;
   stopTts(): Promise<void>;
   log(options: { level: string; scope: string; message: string; detail?: string }): Promise<void>;
   getLogs(options: { n: number }): Promise<{ lines: string[] }>;

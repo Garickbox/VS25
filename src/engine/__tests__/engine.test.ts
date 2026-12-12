@@ -212,4 +212,65 @@ describe('VS25 OpenMAIC engine', () => {
     expect(firedTypes).toHaveLength(2);
     clock.destroy();
   });
+
+  it('onSpeechStart синхронизирует реальную длительность озвучки и не замораживает таймер во время речи', async () => {
+    let now = 0;
+    const rafQueue: Array<() => void> = [];
+    vi.stubGlobal('performance', { now: () => now });
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+
+    let triggerStart!: (durMs: number) => void;
+    let resolveSpeech!: (v: SpeechGateOutcome) => void;
+    const snaps: Array<{ elapsedMs: number; totalMs: number }> = [];
+    const fired: string[] = [];
+
+    const slide: Slide = {
+      id: 'live-dur',
+      title: 'live',
+      background: 'none',
+      content: { width: 400, height: 300, elements: [] },
+      actions: [
+        { type: 'speech', text: 'Короткая оценка, долгий звук', blocking: true },
+        { type: 'wb_text', x: 100, y: 100, text: 'После речи', size: 14, color: '#fff', blocking: true },
+      ],
+    };
+
+    const clock = new TimelineClock(
+      (snap) => snaps.push({ elapsedMs: snap.elapsedMs, totalMs: snap.totalMs }),
+      (seg) => {
+        fired.push(seg.action.type);
+        if (seg.action.type === 'speech') {
+          return {
+            waitForSpeech: new Promise<SpeechGateOutcome>((r) => { resolveSpeech = r; }),
+            onSpeechStart: (cb) => { triggerStart = cb; },
+          };
+        }
+        return undefined;
+      },
+    );
+
+    clock.load(slide);
+    clock.play();
+    rafQueue.shift()?.();
+    expect(fired).toEqual(['speech']);
+
+    now = 200;
+    triggerStart(9000);
+
+    now = 6000;
+    rafQueue.shift()?.();
+    expect(snaps[snaps.length - 1].elapsedMs).toBe(6000);
+    expect(fired).toEqual(['speech']);
+
+    resolveSpeech({ status: 'ok' });
+    await new Promise((r) => setTimeout(r, 180));
+    now = 9400;
+    rafQueue.shift()?.();
+    expect(fired).toEqual(['speech', 'wb_text']);
+    clock.destroy();
+  });
 });

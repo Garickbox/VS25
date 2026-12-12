@@ -453,6 +453,15 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
       },
       (seg) => {
         logger.info('Player', 'action', seg.action.type);
+        if (seg.action.type === 'speech') {
+          const curIdx = slide.actions.indexOf(seg.action);
+          if (curIdx >= 0) {
+            const nextSpeech = slide.actions.slice(curIdx + 1).find((a) => a.type === 'speech');
+            if (nextSpeech && nextSpeech.type === 'speech') {
+              ttsService.preloadNext(nextSpeech.text, 'irina', 1.12);
+            }
+          }
+        }
         if (svgRef.current) {
           return executeAction(stageRef.current, seg.action, svgRef.current, sceneTimeRef.current);
         }
@@ -461,6 +470,10 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
     );
     clockRef.current = clock;
     clock.load(slide);
+    const firstSpeech = slide.actions.find((a) => a.type === 'speech');
+    if (firstSpeech && firstSpeech.type === 'speech') {
+      ttsService.preloadNext(firstSpeech.text, 'irina', 1.12);
+    }
     void ttsService.stop().catch(() => {}).finally(() => {
       if (!cancelled) clock.play();
     });
@@ -574,6 +587,7 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
   };
 
   const handleScreenTap = (e: React.MouseEvent) => {
+    if (isWebglRef.current) return;
     const t = e.target as HTMLElement;
     if (t.closest('[data-control]')) return;
     if (pointerDownPosRef.current) {

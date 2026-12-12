@@ -29,6 +29,7 @@ export interface SpeechGateOutcome {
 export interface ActionFireHandle {
   waitForSpeech?: Promise<SpeechGateOutcome>;
   replaySpeech?: () => Promise<SpeechGateOutcome>;
+  onSpeechStart?: (cb: (actualDurationMs: number) => void) => void;
 }
 
 interface ActiveSpeechGate {
@@ -58,13 +59,13 @@ function estimateDuration(a: Action): number {
   const reduced = prefersReducedMotion();
   switch (a.type) {
     case 'speech': {
-      const words = a.text.split(/\s+/).filter(Boolean).length;
-      return Math.max(2000, words * 450 + 500);
+      const chars = a.text.trim().length;
+      return Math.max(2200, Math.round(chars * 78 + 600));
     }
     case 'wb_draw':
       return reduced ? 0 : 800;
     case 'wb_text':
-      return reduced ? 0 : 400;
+      return reduced ? 0 : 480;
     case 'wb_shape':
       return reduced ? 0 : 500;
     case 'motion_projectile':
@@ -136,6 +137,30 @@ export class TimelineClock {
     }
   }
 
+  private alignGateDuration(gate: ActiveSpeechGate, actualDurationMs: number) {
+    if (!Number.isFinite(actualDurationMs) || actualDurationMs <= 0) return;
+    const elapsedNow =
+      this.status === 'playing' && this.startPerf ? performance.now() - this.startPerf : this.pausedAt;
+    const targetEnd = Math.max(elapsedNow + 220, elapsedNow + actualDurationMs + 160);
+    const delta = targetEnd - gate.endMs;
+    if (Math.abs(delta) < 80) return;
+
+    gate.endMs = targetEnd;
+    const seg = this.segments[gate.segIdx];
+    if (seg) {
+      seg.endMs = targetEnd;
+      seg.durationMs = Math.max(220, targetEnd - seg.startMs);
+    }
+    for (let j = gate.segIdx + 1; j < this.segments.length; j++) {
+      this.segments[j].startMs = Math.max(targetEnd, this.segments[j].startMs + delta);
+      this.segments[j].endMs = Math.max(
+        this.segments[j].startMs,
+        this.segments[j].startMs + this.segments[j].durationMs,
+      );
+    }
+    this.totalMs = this.segments.reduce((m, s) => Math.max(m, s.endMs), 0) || 1;
+  }
+
   private attachGatePromise(gate: ActiveSpeechGate, promise: Promise<SpeechGateOutcome>) {
     const myClockGen = this.generation;
     const myGateGen = gate.gateGen;
@@ -151,7 +176,7 @@ export class TimelineClock {
             if (this.activeGate !== gate) return;
             gate.settled = true;
             gate.canFastForward = true;
-          }, 160);
+          }, 140);
         } else {
           gate.settled = true;
           gate.canFastForward = false;
@@ -212,6 +237,7 @@ export class TimelineClock {
           this.fired.add(i);
           const handle = this.onActionFire(seg, gen);
           if (handle && handle.waitForSpeech && seg.blocking) {
+            const gateGen = ++this.gateCounter;
             const gate: ActiveSpeechGate = {
               segIdx: i,
               startMs: seg.startMs,
@@ -219,10 +245,15 @@ export class TimelineClock {
               settled: false,
               audioCompleted: false,
               canFastForward: false,
-              gateGen: ++this.gateCounter,
+              gateGen,
               replay: handle.replaySpeech,
             };
             this.activeGate = gate;
+            handle.onSpeechStart?.((actualDurMs) => {
+              if (this.generation !== gen || this.gateCounter !== gateGen) return;
+              if (this.activeGate !== gate) return;
+              this.alignGateDuration(gate, actualDurMs);
+            });
             this.attachGatePromise(gate, handle.waitForSpeech);
           }
           if (this.status !== 'playing') {
@@ -257,11 +288,9 @@ export class TimelineClock {
       this.pausedAt = this.startPerf ? performance.now() - this.startPerf : this.pausedAt;
       if (this.activeGate && !this.activeGate.settled) {
         if (this.activeGate.audioCompleted) {
-          // Speech already finished playing; only breath timer was pending
           this.activeGate.settled = true;
           this.activeGate.canFastForward = true;
         } else {
-          // Invalidate current pending promise so stopTts() cancellation doesn't settle the gate
           this.gateCounter++;
         }
       }
@@ -272,8 +301,10 @@ export class TimelineClock {
   resume() {
     if (this.status !== 'paused') return;
     if (this.activeGate && !this.activeGate.settled && this.activeGate.replay) {
-      this.activeGate.gateGen = ++this.gateCounter;
-      this.attachGatePromise(this.activeGate, this.activeGate.replay());
+      const gate = this.activeGate;
+      const gateGen = ++this.gateCounter;
+      gate.gateGen = gateGen;
+      this.attachGatePromise(gate, gate.replay());
     }
     this.startPerf = performance.now() - this.pausedAt;
     this.play();

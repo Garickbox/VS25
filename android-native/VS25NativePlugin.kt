@@ -57,9 +57,20 @@ class VS25NativePlugin : Plugin() {
         val pitch = (call.getDouble("pitchSemitones") ?: 0.0).toFloat()
         val timbre = (call.getDouble("timbre") ?: 0.0).toFloat()
         val deHiss = call.getBoolean("deHiss") ?: true
-        val genId = call.getLong("generationId") ?: System.currentTimeMillis()
+        val genId = (call.data.opt("generationId") as? Number)?.toLong() ?: System.currentTimeMillis()
         call.resolve(JSObject().put("queued", true).put("generationId", genId))
         ttsManager.speak(text, voiceId, speed, pitch, timbre, deHiss, genId)
+    }
+
+    @PluginMethod fun preloadPhrase(call: PluginCall) {
+        val text = call.getString("text") ?: run { call.resolve(); return }
+        val voiceId = call.getString("voiceId") ?: "irina"
+        val speed = (call.getDouble("speed") ?: 1.0).toFloat()
+        val pitch = (call.getDouble("pitchSemitones") ?: 0.0).toFloat()
+        val timbre = (call.getDouble("timbre") ?: 0.0).toFloat()
+        val deHiss = call.getBoolean("deHiss") ?: true
+        ttsManager.preloadPhrase(text, voiceId, speed, pitch, timbre, deHiss)
+        call.resolve()
     }
 
     @PluginMethod fun stopTts(call: PluginCall) {
