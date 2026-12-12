@@ -5,6 +5,97 @@ const BaseAction = {
   blocking: z.boolean().default(false),
 };
 
+const Vec3Schema = z.tuple([z.number(), z.number(), z.number()]);
+
+export const EaseSchema = z
+  .enum(['linear', 'easeInOutCubic', 'easeOutCubic', 'easeInCubic'])
+  .default('easeInOutCubic');
+
+export const TransitionKindSchema = z
+  .enum(['fade-black', 'whip-pan', 'dolly-zoom', 'iris'])
+  .default('fade-black');
+
+export const Scene3dObjectSchema = z.object({
+  id: z.string(),
+  kind: z.enum([
+    'sphere',
+    'box',
+    'cylinder',
+    'cone',
+    'torus',
+    'torusKnot',
+    'ring',
+    'plane',
+    'icosahedron',
+    'octahedron',
+    'tube',
+    'particles',
+    'blackhole',
+    'atom',
+    'planetSystem',
+    'gravityWell',
+    'pendulum',
+    'dna',
+    'prism',
+    'group',
+  ]),
+  position: Vec3Schema.default([0, 0, 0]),
+  rotation: Vec3Schema.default([0, 0, 0]),
+  scale: z.union([z.number(), Vec3Schema]).default(1),
+  color: z.string().default('#22d3ee'),
+  emissive: z.string().optional(),
+  emissiveIntensity: z.number().default(0.45),
+  roughness: z.number().min(0).max(1).default(0.35),
+  metalness: z.number().min(0).max(1).default(0.4),
+  clearcoat: z.number().min(0).max(1).default(0),
+  transmission: z.number().min(0).max(1).default(0),
+  wireframe: z.boolean().default(false),
+  opacity: z.number().min(0).max(1).default(1),
+  radius: z.number().default(1),
+  tubeRadius: z.number().default(0.22),
+  width: z.number().default(1),
+  height: z.number().default(1),
+  depth: z.number().default(1),
+  count: z.number().default(240),
+  points: z.array(Vec3Schema).optional(),
+  spin: Vec3Schema.optional(),
+  orbit: z
+    .object({
+      center: Vec3Schema.default([0, 0, 0]),
+      rx: z.number().default(3),
+      ry: z.number().default(0),
+      rz: z.number().default(3),
+      periodMs: z.number().default(6000),
+      phase: z.number().default(0),
+    })
+    .optional(),
+  pulse: z
+    .object({
+      minScale: z.number().default(0.92),
+      maxScale: z.number().default(1.08),
+      periodMs: z.number().default(2000),
+    })
+    .optional(),
+  label: z.string().optional(),
+  parentId: z.string().optional(),
+});
+
+export type Scene3dObject = z.infer<typeof Scene3dObjectSchema>;
+
+export const Scene3dSchema = z.object({
+  clearColor: z.string().default('#040716'),
+  fogColor: z.string().optional(),
+  fogDensity: z.number().min(0).max(0.2).default(0.022),
+  starfieldCount: z.number().min(0).max(2000).default(420),
+  cameraPos: Vec3Schema.default([0, 2.6, 8.5]),
+  cameraLookAt: Vec3Schema.default([0, 0, 0]),
+  fov: z.number().min(20).max(110).default(48),
+  orbitControls: z.boolean().default(true),
+  objects: z.array(Scene3dObjectSchema).default([]),
+});
+
+export type Scene3dConfig = z.infer<typeof Scene3dSchema>;
+
 export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ ...BaseAction, type: z.literal('speech'), text: z.string(), blocking: z.boolean().default(true) }),
   z.object({ ...BaseAction, type: z.literal('spotlight'), targetId: z.string(), radius: z.number().default(60) }),
@@ -29,33 +120,97 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ ...BaseAction, type: z.literal('canvas_wave'), x: z.number(), y: z.number(), w: z.number(), amplitude: z.number().default(8), frequency: z.number().default(3), color: z.string(), periodMs: z.number().default(2000) }),
   z.object({ ...BaseAction, type: z.literal('play_video'), src: z.string(), blocking: z.boolean().default(true) }),
   z.object({
-    ...BaseAction, type: z.literal('wait_user'), prompt: z.string().optional(), blocking: z.boolean().default(true),
-    quiz: z.object({
-      question: z.string(),
-      options: z.array(z.object({ text: z.string(), correct: z.boolean() })),
-      hint: z.string().optional(),
-      explanation: z.string().optional(),
-    }).optional(),
+    ...BaseAction,
+    type: z.literal('wait_user'),
+    prompt: z.string().optional(),
+    blocking: z.boolean().default(true),
+    quiz: z
+      .object({
+        question: z.string(),
+        options: z.array(z.object({ text: z.string(), correct: z.boolean() })),
+        hint: z.string().optional(),
+        explanation: z.string().optional(),
+      })
+      .optional(),
+  }),
+  z.object({
+    ...BaseAction,
+    type: z.literal('camera'),
+    zoom: z.number().min(0.25).max(10).default(1),
+    panX: z.number().default(0),
+    panY: z.number().default(0),
+    panZ: z.number().default(0),
+    rotate: z.number().default(0),
+    pitch: z.number().default(0),
+    fov: z.number().min(20).max(110).optional(),
+    durationMs: z.number().min(0).default(800),
+    ease: EaseSchema,
+  }),
+  z.object({
+    ...BaseAction,
+    type: z.literal('filter'),
+    invert: z.number().min(0).max(1).default(0),
+    hue: z.number().default(0),
+    saturate: z.number().min(0).max(3).default(1),
+    brightness: z.number().min(0).max(2).default(1),
+    contrast: z.number().min(0).max(3).default(1),
+    blur: z.number().min(0).max(12).default(0),
+    durationMs: z.number().min(0).default(800),
+  }),
+  z.object({
+    ...BaseAction,
+    type: z.literal('transition'),
+    kind: TransitionKindSchema,
+    durationMs: z.number().min(0).default(600),
+    color: z.string().default('#000000'),
+  }),
+  z.object({
+    ...BaseAction,
+    type: z.literal('scene3d_camera'),
+    position: Vec3Schema.optional(),
+    lookAt: Vec3Schema.optional(),
+    fov: z.number().min(20).max(110).optional(),
+    durationMs: z.number().min(0).default(1200),
+    ease: EaseSchema,
+  }),
+  z.object({
+    ...BaseAction,
+    type: z.literal('scene3d_prop'),
+    targetId: z.string(),
+    position: Vec3Schema.optional(),
+    rotation: Vec3Schema.optional(),
+    scale: z.union([z.number(), Vec3Schema]).optional(),
+    color: z.string().optional(),
+    emissive: z.string().optional(),
+    emissiveIntensity: z.number().optional(),
+    visible: z.boolean().optional(),
+    spin: Vec3Schema.optional(),
+    durationMs: z.number().min(0).default(700),
   }),
 ]);
 
 export type Action = z.infer<typeof ActionSchema>;
 
+export const SlideElementSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['circle', 'rect', 'text', 'path', 'ellipse', 'line', 'polygon', 'group']),
+  attrs: z.record(z.string(), z.union([z.string(), z.number()])),
+  parentId: z.string().optional(),
+});
+
 export const SlideSchema = z.object({
   id: z.string(),
   title: z.string(),
   subtitle: z.string().optional(),
-  background: z.enum(['sky', 'stars', 'grid', 'none']).default('none'),
-  content: z.object({
-    width: z.number().default(400),
-    height: z.number().default(300),
-    elements: z.array(z.object({
-      id: z.string(),
-      kind: z.enum(['circle', 'rect', 'text', 'path', 'group']),
-      attrs: z.record(z.string(), z.union([z.string(), z.number()])),
-      parentId: z.string().optional(),
-    })).default([]),
-  }).default({ width: 400, height: 300, elements: [] }),
+  background: z.enum(['sky', 'stars', 'grid', 'webgl', 'none']).default('none'),
+  content: z
+    .object({
+      width: z.number().default(400),
+      height: z.number().default(300),
+      elements: z.array(SlideElementSchema).default([]),
+    })
+    .default({ width: 400, height: 300, elements: [] }),
+  scene3d: Scene3dSchema.optional(),
   actions: z.array(ActionSchema),
 });
 
@@ -76,10 +231,32 @@ export const validateLesson = (json: unknown): Lesson => LessonSchema.parse(json
 export const safeValidateLesson = (json: unknown) => LessonSchema.safeParse(json);
 
 export const ACTION_TYPES = [
-  'speech', 'spotlight', 'laser', 'highlight',
-  'wb_draw', 'wb_text', 'wb_shape', 'wb_clear',
-  'motion_projectile', 'motion_trail', 'motion_vector', 'motion_linear',
-  'ambient_twinkle', 'ambient_pulse', 'ambient_orbit',
-  'widget_setState', 'widget_highlight',
-  'play_sound', 'play_video', 'canvas_glow', 'canvas_particles', 'canvas_wave', 'wait_user',
+  'speech',
+  'spotlight',
+  'laser',
+  'highlight',
+  'wb_draw',
+  'wb_text',
+  'wb_shape',
+  'wb_clear',
+  'motion_projectile',
+  'motion_trail',
+  'motion_vector',
+  'motion_linear',
+  'ambient_twinkle',
+  'ambient_pulse',
+  'ambient_orbit',
+  'widget_setState',
+  'widget_highlight',
+  'play_sound',
+  'play_video',
+  'canvas_glow',
+  'canvas_particles',
+  'canvas_wave',
+  'wait_user',
+  'camera',
+  'filter',
+  'transition',
+  'scene3d_camera',
+  'scene3d_prop',
 ] as const;

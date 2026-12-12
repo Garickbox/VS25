@@ -1,5 +1,4 @@
-import chainV2 from '../engine/lessons/chain-v2.json';
-import gravity from './gravity.json';
+import showcase from './showcase.json';
 import type { Lesson } from '../engine/core/schema';
 import { listGenerated } from '../services/lessonGenerator';
 
@@ -14,34 +13,29 @@ export interface LessonEntry {
 }
 
 const asLesson = (x: unknown): Lesson => x as unknown as Lesson;
-const ch2 = asLesson(chainV2);
-const grav = asLesson(gravity);
+const mainShowcase = asLesson(showcase);
 
 export const LESSON_REGISTRY: LessonEntry[] = [
   {
-    id: ch2.id,
-    title: ch2.title,
-    subject: ch2.subject,
-    grade: ch2.grade,
-    slidesCount: ch2.slides.length,
+    id: mainShowcase.id,
+    title: mainShowcase.title,
+    subject: mainShowcase.subject,
+    grade: mainShowcase.grade,
+    slidesCount: mainShowcase.slides.length,
     source: 'builtin',
-    json: chainV2,
-  },
-  {
-    id: grav.id,
-    title: grav.title,
-    subject: grav.subject,
-    grade: grav.grade,
-    slidesCount: grav.slides.length,
-    source: 'builtin',
-    json: gravity,
+    json: showcase,
   },
 ];
 
 export function getAllLessons(): LessonEntry[] {
   const gen: LessonEntry[] = listGenerated().map((g) => ({
-    id: g.id, title: g.title, subject: g.subject, grade: g.grade,
-    slidesCount: g.slidesCount, source: 'generated', json: g.json,
+    id: g.id,
+    title: g.title,
+    subject: g.subject,
+    grade: g.grade,
+    slidesCount: g.slidesCount,
+    source: 'generated',
+    json: g.json,
   }));
   return [...LESSON_REGISTRY, ...gen];
 }

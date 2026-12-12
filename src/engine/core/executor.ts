@@ -1,27 +1,93 @@
 import type { Action } from './schema';
 import { createCanvasState, addCanvasAction, type CanvasState } from './canvas';
+import { prefersReducedMotion } from './clock';
 import { ttsService } from '../../services/ttsService';
 
 const NS = 'http://www.w3.org/2000/svg';
+
+export type EaseKind = 'linear' | 'easeInOutCubic' | 'easeOutCubic' | 'easeInCubic';
+export type TransitionKind = 'fade-black' | 'whip-pan' | 'dolly-zoom' | 'iris';
+
+export interface CameraPose {
+  zoom: number;
+  panX: number;
+  panY: number;
+  panZ: number;
+  rotate: number;
+  pitch: number;
+  fov: number;
+}
+
+export interface CameraAnimState {
+  from: CameraPose;
+  to: CameraPose;
+  current: CameraPose;
+  startedAt: number;
+  durationMs: number;
+  ease: EaseKind;
+}
+
+export interface StageCallbacks {
+  onFilter?: (cssFilter: string, durationMs: number) => void;
+  onTransition?: (kind: TransitionKind, durationMs: number, color: string) => void;
+  onWaitUser?: (action: Extract<Action, { type: 'wait_user' }>) => void;
+  onSpeechCaption?: (text: string) => void;
+  onScene3dCamera?: (action: Extract<Action, { type: 'camera' | 'scene3d_camera' }>) => void;
+  onScene3dProp?: (action: Extract<Action, { type: 'scene3d_prop' }>) => void;
+}
 
 export interface StageState {
   canvas: CanvasState;
   elements: Map<string, SVGGraphicsElement>;
   ambient: Map<string, { startedAt: number; action: Action }>;
   motions: Map<string, { startedAt: number; action: Action }>;
+  camera: CameraAnimState;
+  timers: number[];
+  callbacks: StageCallbacks;
 }
 
-export function createStageState(): StageState {
-  return { canvas: createCanvasState(), elements: new Map(), ambient: new Map(), motions: new Map() };
+export function defaultCameraPose(fov = 48): CameraPose {
+  return { zoom: 1, panX: 0, panY: 0, panZ: 0, rotate: 0, pitch: 0, fov };
+}
+
+export function createStageState(callbacks: StageCallbacks = {}, fov = 48): StageState {
+  const pose = defaultCameraPose(fov);
+  return {
+    canvas: createCanvasState(),
+    elements: new Map(),
+    ambient: new Map(),
+    motions: new Map(),
+    camera: {
+      from: { ...pose },
+      to: { ...pose },
+      current: { ...pose },
+      startedAt: 0,
+      durationMs: 0,
+      ease: 'easeInOutCubic',
+    },
+    timers: [],
+    callbacks,
+  };
+}
+
+export function destroyStageState(state: StageState): void {
+  state.timers.forEach((id) => window.clearTimeout(id));
+  state.timers.length = 0;
+  state.ambient.clear();
+  state.motions.clear();
 }
 
 let audioCtx: AudioContext | null = null;
 function getAudio(): AudioContext | null {
   if (!audioCtx && typeof window !== 'undefined') {
     try {
-      const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const Ctor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       audioCtx = new Ctor();
-    } catch { /* noop */ }
+    } catch {
+      /* noop */
+    }
   }
   return audioCtx;
 }
@@ -29,18 +95,21 @@ function getAudio(): AudioContext | null {
 let speechGenCounter = 1;
 function playSpeech(text: string) {
   const genId = speechGenCounter++;
-  void ttsService.speakAndAwait(text, 'irina', 1.25, genId, 20000);
+  void ttsService.speakAndAwait(text, 'irina', 1.2, genId, 20000);
 }
 
-function playSound(kind: string) {
+export function playSound(kind: string) {
   const ctx = getAudio();
   if (!ctx) return;
+  if (ctx.state === 'suspended') {
+    void ctx.resume().catch(() => {});
+  }
   const map: Record<string, [number, number, OscillatorType]> = {
     launch: [180, 0.35, 'sawtooth'],
     thud: [70, 0.3, 'sine'],
-    ding: [880, 0.2, 'sine'],
+    ding: [880, 0.22, 'sine'],
     buzz: [160, 0.25, 'sawtooth'],
-    whoosh: [400, 0.4, 'sine'],
+    whoosh: [420, 0.38, 'sine'],
   };
   const [freq, dur, type] = map[kind] ?? [440, 0.2, 'sine'];
   const o = ctx.createOscillator();
@@ -49,6 +118,8 @@ function playSound(kind: string) {
   o.frequency.setValueAtTime(freq, ctx.currentTime);
   if (kind === 'launch' || kind === 'thud') {
     o.frequency.exponentialRampToValueAtTime(kind === 'launch' ? 40 : 30, ctx.currentTime + dur);
+  } else if (kind === 'whoosh') {
+    o.frequency.exponentialRampToValueAtTime(140, ctx.currentTime + dur);
   }
   g.gain.setValueAtTime(0.12, ctx.currentTime);
   g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
@@ -57,51 +128,145 @@ function playSound(kind: string) {
   o.stop(ctx.currentTime + dur);
 }
 
-export function executeAction(state: StageState, action: Action, svg: SVGSVGElement): void {
-  const now = performance.now();
+function easeValue(t: number, kind: EaseKind): number {
+  const clamped = Math.max(0, Math.min(1, t));
+  if (kind === 'linear') return clamped;
+  if (kind === 'easeInCubic') return clamped * clamped * clamped;
+  if (kind === 'easeOutCubic') return 1 - Math.pow(1 - clamped, 3);
+  return clamped < 0.5
+    ? 4 * clamped * clamped * clamped
+    : 1 - Math.pow(-2 * clamped + 2, 3) / 2;
+}
+
+export function executeAction(
+  state: StageState,
+  action: Action,
+  svg: SVGSVGElement,
+  nowMs = 0,
+): void {
+  const reduced = prefersReducedMotion();
 
   switch (action.type) {
     case 'canvas_glow':
     case 'canvas_particles':
     case 'canvas_wave':
-      addCanvasAction(state.canvas, action, now);
+      addCanvasAction(state.canvas, action, nowMs);
       break;
-    case 'speech': playSpeech(action.text); break;
+
+    case 'speech':
+      playSpeech(action.text);
+      state.callbacks.onSpeechCaption?.(action.text);
+      break;
+
+    case 'camera': {
+      state.camera = {
+        from: { ...state.camera.current },
+        to: {
+          zoom: action.zoom,
+          panX: action.panX,
+          panY: action.panY,
+          panZ: action.panZ,
+          rotate: action.rotate,
+          pitch: action.pitch,
+          fov: action.fov ?? state.camera.current.fov,
+        },
+        current: { ...state.camera.current },
+        startedAt: nowMs,
+        durationMs: reduced ? 0 : action.durationMs,
+        ease: action.ease,
+      };
+      state.callbacks.onScene3dCamera?.(action);
+      break;
+    }
+
+    case 'filter': {
+      const parts = [
+        action.invert !== 0 ? `invert(${action.invert})` : '',
+        action.hue !== 0 ? `hue-rotate(${action.hue}deg)` : '',
+        action.saturate !== 1 ? `saturate(${action.saturate})` : '',
+        action.brightness !== 1 ? `brightness(${action.brightness})` : '',
+        action.contrast !== 1 ? `contrast(${action.contrast})` : '',
+        action.blur !== 0 ? `blur(${action.blur}px)` : '',
+      ].filter(Boolean);
+      const css = parts.length > 0 ? parts.join(' ') : 'none';
+      state.callbacks.onFilter?.(css, reduced ? 0 : action.durationMs);
+      break;
+    }
+
+    case 'transition':
+      state.callbacks.onTransition?.(
+        action.kind,
+        reduced ? 0 : action.durationMs,
+        action.color,
+      );
+      break;
+
+    case 'scene3d_camera':
+      state.callbacks.onScene3dCamera?.(action);
+      break;
+
+    case 'scene3d_prop':
+      state.callbacks.onScene3dProp?.(action);
+      break;
 
     case 'spotlight': {
       const target = state.elements.get(action.targetId);
       if (!target) break;
       const bbox = target.getBBox();
+      const vb = svg.viewBox.baseVal;
+      const w = vb?.width || 400;
+      const h = vb?.height || 300;
+      const vx = vb?.x || 0;
+      const vy = vb?.y || 0;
       const mask = document.createElementNS(NS, 'mask');
-      mask.setAttribute('id', `spot-mask-${Date.now()}`);
+      mask.setAttribute('id', `spot-mask-${Date.now()}-${Math.floor(Math.random() * 1000)}`);
       const rect = document.createElementNS(NS, 'rect');
-      rect.setAttribute('width', '400'); rect.setAttribute('height', '300'); rect.setAttribute('fill', '#fff');
+      rect.setAttribute('x', String(vx - 400));
+      rect.setAttribute('y', String(vy - 300));
+      rect.setAttribute('width', String(w + 800));
+      rect.setAttribute('height', String(h + 600));
+      rect.setAttribute('fill', '#fff');
       const hole = document.createElementNS(NS, 'circle');
       hole.setAttribute('cx', String(bbox.x + bbox.width / 2));
       hole.setAttribute('cy', String(bbox.y + bbox.height / 2));
       hole.setAttribute('r', String(action.radius));
       hole.setAttribute('fill', '#000');
-      mask.appendChild(rect); mask.appendChild(hole);
-      const defs = svg.querySelector('defs') || svg.insertBefore(document.createElementNS(NS, 'defs'), svg.firstChild);
+      mask.appendChild(rect);
+      mask.appendChild(hole);
+      const defs =
+        svg.querySelector('defs') ||
+        svg.insertBefore(document.createElementNS(NS, 'defs'), svg.firstChild);
       defs.appendChild(mask);
       const dim = document.createElementNS(NS, 'rect');
-      dim.setAttribute('width', '400'); dim.setAttribute('height', '300');
-      dim.setAttribute('fill', '#000'); dim.setAttribute('opacity', '0.6');
+      dim.setAttribute('x', String(vx - 400));
+      dim.setAttribute('y', String(vy - 300));
+      dim.setAttribute('width', String(w + 800));
+      dim.setAttribute('height', String(h + 600));
+      dim.setAttribute('fill', '#000');
+      dim.setAttribute('opacity', '0.62');
       dim.setAttribute('mask', `url(#${mask.id})`);
       svg.appendChild(dim);
-      setTimeout(() => { dim.remove(); mask.remove(); }, 2500);
+      const tid = window.setTimeout(() => {
+        dim.remove();
+        mask.remove();
+      }, 2500);
+      state.timers.push(tid);
       break;
     }
 
     case 'laser': {
       const line = document.createElementNS(NS, 'line');
-      line.setAttribute('x1', '200'); line.setAttribute('y1', '150');
-      line.setAttribute('x2', String(action.x)); line.setAttribute('y2', String(action.y));
-      line.setAttribute('stroke', '#ef4444'); line.setAttribute('stroke-width', '2');
+      line.setAttribute('x1', '200');
+      line.setAttribute('y1', '150');
+      line.setAttribute('x2', String(action.x));
+      line.setAttribute('y2', String(action.y));
+      line.setAttribute('stroke', '#ef4444');
+      line.setAttribute('stroke-width', '2');
       line.setAttribute('stroke-linecap', 'round');
       line.setAttribute('filter', 'url(#glow-soft)');
       svg.appendChild(line);
-      setTimeout(() => line.remove(), 1800);
+      const tid = window.setTimeout(() => line.remove(), 1800);
+      state.timers.push(tid);
       break;
     }
 
@@ -111,6 +276,15 @@ export function executeAction(state: StageState, action: Action, svg: SVGSVGElem
         target.setAttribute('stroke', action.color);
         target.setAttribute('stroke-width', '3');
         target.setAttribute('filter', 'url(#glow-soft)');
+      } else {
+        state.callbacks.onScene3dProp?.({
+          type: 'scene3d_prop',
+          blocking: false,
+          targetId: action.targetId,
+          emissive: action.color,
+          emissiveIntensity: 1.4,
+          durationMs: 400,
+        });
       }
       break;
     }
@@ -124,14 +298,20 @@ export function executeAction(state: StageState, action: Action, svg: SVGSVGElem
       p.setAttribute('stroke-linecap', 'round');
       p.setAttribute('data-wb', '1');
       svg.appendChild(p);
-      try {
-        const len = (p as SVGPathElement).getTotalLength();
-        p.style.strokeDasharray = String(len);
-        p.style.strokeDashoffset = String(len);
-        p.getBoundingClientRect();
-        p.style.transition = 'stroke-dashoffset 0.8s ease';
-        requestAnimationFrame(() => { p.style.strokeDashoffset = '0'; });
-      } catch { /* noop */ }
+      if (!reduced) {
+        try {
+          const len = (p as SVGPathElement).getTotalLength();
+          p.style.strokeDasharray = String(len);
+          p.style.strokeDashoffset = String(len);
+          p.getBoundingClientRect();
+          p.style.transition = 'stroke-dashoffset 0.8s ease';
+          requestAnimationFrame(() => {
+            p.style.strokeDashoffset = '0';
+          });
+        } catch {
+          /* noop */
+        }
+      }
       break;
     }
 
@@ -143,6 +323,7 @@ export function executeAction(state: StageState, action: Action, svg: SVGSVGElem
       t.setAttribute('font-size', String(action.size));
       t.setAttribute('font-family', 'system-ui, sans-serif');
       t.setAttribute('font-weight', '700');
+      t.setAttribute('text-anchor', 'middle');
       t.setAttribute('data-wb', '1');
       t.textContent = action.text;
       svg.appendChild(t);
@@ -185,29 +366,45 @@ export function executeAction(state: StageState, action: Action, svg: SVGSVGElem
     case 'motion_trail':
     case 'motion_vector':
     case 'motion_linear':
-      state.motions.set(action.targetId, { startedAt: now, action });
+      state.motions.set(action.targetId, { startedAt: nowMs, action });
       break;
 
     case 'ambient_twinkle':
     case 'ambient_pulse':
     case 'ambient_orbit':
-      state.ambient.set(action.targetId, { startedAt: now, action });
+      state.ambient.set(action.targetId, { startedAt: nowMs, action });
       break;
 
     case 'widget_setState':
-      window.dispatchEvent(new CustomEvent('vs25:widget-set', { detail: { id: action.targetId, params: action.params } }));
-      break;
-    case 'widget_highlight':
-      window.dispatchEvent(new CustomEvent('vs25:widget-highlight', { detail: { id: action.targetId, part: action.part } }));
+      window.dispatchEvent(
+        new CustomEvent('vs25:widget-set', {
+          detail: { id: action.targetId, params: action.params },
+        }),
+      );
       break;
 
-    case 'play_sound': playSound(action.sound); break;
+    case 'widget_highlight':
+      window.dispatchEvent(
+        new CustomEvent('vs25:widget-highlight', {
+          detail: { id: action.targetId, part: action.part },
+        }),
+      );
+      break;
+
+    case 'play_sound':
+      playSound(action.sound);
+      break;
 
     case 'play_video': {
       const fo = document.createElementNS(NS, 'foreignObject');
-      fo.setAttribute('x', '0'); fo.setAttribute('y', '0');
-      fo.setAttribute('width', '400'); fo.setAttribute('height', '300');
-      const vid = document.createElementNS('http://www.w3.org/1999/xhtml', 'video') as HTMLVideoElement;
+      fo.setAttribute('x', '0');
+      fo.setAttribute('y', '0');
+      fo.setAttribute('width', '400');
+      fo.setAttribute('height', '300');
+      const vid = document.createElementNS(
+        'http://www.w3.org/1999/xhtml',
+        'video',
+      ) as HTMLVideoElement;
       vid.src = action.src;
       vid.autoplay = true;
       vid.muted = true;
@@ -217,16 +414,71 @@ export function executeAction(state: StageState, action: Action, svg: SVGSVGElem
       break;
     }
 
-    case 'wait_user': break;
+    case 'wait_user':
+      state.callbacks.onWaitUser?.(action);
+      break;
   }
 }
 
-export function animateMotions(state: StageState, svg: SVGSVGElement): void {
-  const now = performance.now();
+export function updateCameraViewBox(
+  state: StageState,
+  svg: SVGSVGElement,
+  width: number,
+  height: number,
+  nowMs: number,
+  wrapEl: HTMLElement | null,
+): CameraPose {
+  const cam = state.camera;
+  const t = cam.durationMs <= 0 ? 1 : (nowMs - cam.startedAt) / cam.durationMs;
+  const k = easeValue(t, cam.ease);
+
+  const zoom = cam.from.zoom + (cam.to.zoom - cam.from.zoom) * k;
+  const panX = cam.from.panX + (cam.to.panX - cam.from.panX) * k;
+  const panY = cam.from.panY + (cam.to.panY - cam.from.panY) * k;
+  const panZ = cam.from.panZ + (cam.to.panZ - cam.from.panZ) * k;
+  const rotate = cam.from.rotate + (cam.to.rotate - cam.from.rotate) * k;
+  const pitch = cam.from.pitch + (cam.to.pitch - cam.from.pitch) * k;
+  const fov = cam.from.fov + (cam.to.fov - cam.from.fov) * k;
+
+  cam.current = { zoom, panX, panY, panZ, rotate, pitch, fov };
+
+  const vw = width / zoom;
+  const vh = height / zoom;
+  const vx = (width - vw) / 2 + panX;
+  const vy = (height - vh) / 2 + panY;
+  svg.setAttribute('viewBox', `${vx.toFixed(2)} ${vy.toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}`);
+
+  if (wrapEl) {
+    wrapEl.style.transform = rotate !== 0 ? `rotate(${rotate.toFixed(2)}deg)` : '';
+  }
+
+  // Layer parallax for 2D SVG elements with data-layer="bg" | "fg"
+  if (panX !== 0 || panY !== 0) {
+    state.elements.forEach((el) => {
+      const layer = el.getAttribute('data-layer');
+      if (layer === 'bg') {
+        el.setAttribute('transform', `translate(${(panX * 0.35).toFixed(2)}, ${(panY * 0.35).toFixed(2)})`);
+      } else if (layer === 'fg') {
+        el.setAttribute('transform', `translate(${(-panX * 0.22).toFixed(2)}, ${(-panY * 0.22).toFixed(2)})`);
+      }
+    });
+  } else {
+    state.elements.forEach((el) => {
+      const layer = el.getAttribute('data-layer');
+      if (layer === 'bg' || layer === 'fg') {
+        el.removeAttribute('transform');
+      }
+    });
+  }
+
+  return cam.current;
+}
+
+export function animateMotions(state: StageState, svg: SVGSVGElement, nowMs: number): void {
   state.motions.forEach((m) => {
     const a = m.action;
     if (a.type === 'motion_projectile') {
-      const prog = Math.min(1, (now - m.startedAt) / a.durationMs);
+      const prog = a.durationMs <= 0 ? 1 : Math.min(1, (nowMs - m.startedAt) / a.durationMs);
       const rad = (a.angle * Math.PI) / 180;
       const vx = a.speed * Math.cos(rad);
       const vy0 = a.speed * Math.sin(rad);
@@ -235,7 +487,10 @@ export function animateMotions(state: StageState, svg: SVGSVGElement): void {
       const x = a.startX + vx * t * a.scaleX;
       const y = a.startY - (vy0 * t - 0.5 * a.g * t * t) * a.scaleY;
       const el = svg.querySelector(`#${a.targetId}`) as SVGCircleElement | null;
-      if (el) { el.setAttribute('cx', String(x)); el.setAttribute('cy', String(y)); }
+      if (el) {
+        el.setAttribute('cx', String(x));
+        el.setAttribute('cy', String(y));
+      }
     }
     if (a.type === 'motion_trail') {
       const target = svg.querySelector(`#${a.followId}`);
@@ -243,10 +498,15 @@ export function animateMotions(state: StageState, svg: SVGSVGElement): void {
       if (target && trail) {
         const cx = target.getAttribute('cx') ?? '0';
         const cy = target.getAttribute('cy') ?? '0';
-        const d = trail.getAttribute('d') || '';
-        const parts = d ? d.split(' L ') : ['M'];
+        const d = trail.getAttribute('d') ?? '';
+        const parts = d ? d.split(' L ') : [`M ${cx} ${cy}`];
         parts.push(`${cx} ${cy}`);
-        while (parts.length > a.maxLength) parts.shift();
+        while (parts.length > a.maxLength) {
+          parts.shift();
+          if (parts.length > 0 && !parts[0].startsWith('M ')) {
+            parts[0] = `M ${parts[0]}`;
+          }
+        }
         trail.setAttribute('d', parts.join(' L '));
         trail.setAttribute('stroke', a.color);
         trail.setAttribute('fill', 'none');
@@ -255,16 +515,21 @@ export function animateMotions(state: StageState, svg: SVGSVGElement): void {
     }
     if (a.type === 'motion_linear') {
       const total = a.durationMs;
-      let prog = (now - m.startedAt) / total;
-      if (a.loop) prog = prog % 1; else prog = Math.min(1, prog);
-      // ease-in-out
+      let prog = total <= 0 ? 1 : (nowMs - m.startedAt) / total;
+      if (a.loop) prog = prog % 1;
+      else prog = Math.min(1, prog);
       const e = prog < 0.5 ? 2 * prog * prog : 1 - Math.pow(-2 * prog + 2, 2) / 2;
       const x = a.fromX + (a.toX - a.fromX) * e;
       const y = a.fromY + (a.toY - a.fromY) * e;
       const el = svg.querySelector(`#${a.targetId}`) as SVGCircleElement | SVGRectElement | null;
       if (el) {
-        if (el.tagName === 'circle') { el.setAttribute('cx', String(x)); el.setAttribute('cy', String(y)); }
-        else { el.setAttribute('x', String(x)); el.setAttribute('y', String(y)); }
+        if (el.tagName === 'circle' || el.tagName === 'ellipse') {
+          el.setAttribute('cx', String(x));
+          el.setAttribute('cy', String(y));
+        } else {
+          el.setAttribute('x', String(x));
+          el.setAttribute('y', String(y));
+        }
       }
     }
     if (a.type === 'motion_vector') {
@@ -278,16 +543,22 @@ export function animateMotions(state: StageState, svg: SVGSVGElement): void {
       g.setAttribute('id', a.targetId);
       if (a.kind === 'vx' || a.kind === 'both') {
         const l = document.createElementNS(NS, 'line');
-        l.setAttribute('x1', String(cx)); l.setAttribute('y1', String(cy));
-        l.setAttribute('x2', String(cx + 30 * a.scale)); l.setAttribute('y2', String(cy));
-        l.setAttribute('stroke', '#22d3ee'); l.setAttribute('stroke-width', '2');
+        l.setAttribute('x1', String(cx));
+        l.setAttribute('y1', String(cy));
+        l.setAttribute('x2', String(cx + 30 * a.scale));
+        l.setAttribute('y2', String(cy));
+        l.setAttribute('stroke', '#22d3ee');
+        l.setAttribute('stroke-width', '2');
         g.appendChild(l);
       }
       if (a.kind === 'vy' || a.kind === 'both') {
         const l = document.createElementNS(NS, 'line');
-        l.setAttribute('x1', String(cx)); l.setAttribute('y1', String(cy));
-        l.setAttribute('x2', String(cx)); l.setAttribute('y2', String(cy - 30 * a.scale));
-        l.setAttribute('stroke', '#a78bfa'); l.setAttribute('stroke-width', '2');
+        l.setAttribute('x1', String(cx));
+        l.setAttribute('y1', String(cy));
+        l.setAttribute('x2', String(cx));
+        l.setAttribute('y2', String(cy - 30 * a.scale));
+        l.setAttribute('stroke', '#a78bfa');
+        l.setAttribute('stroke-width', '2');
         g.appendChild(l);
       }
       svg.appendChild(g);
@@ -295,12 +566,11 @@ export function animateMotions(state: StageState, svg: SVGSVGElement): void {
   });
 }
 
-export function animateAmbient(state: StageState): void {
-  const now = performance.now();
+export function animateAmbient(state: StageState, nowMs: number): void {
   state.ambient.forEach(({ startedAt, action }, targetId) => {
-    const el = document.getElementById(targetId);
+    const el = state.elements.get(targetId) ?? document.getElementById(targetId);
     if (!el) return;
-    const t = now - startedAt;
+    const t = nowMs - startedAt;
     if (action.type === 'ambient_twinkle') {
       const phase = (Math.sin((t / action.periodMs) * Math.PI * 2) + 1) / 2;
       el.setAttribute('opacity', String(action.baseOpacity + phase * action.amplitude));

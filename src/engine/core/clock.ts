@@ -1,5 +1,10 @@
 import type { Action, Slide } from './schema';
 
+export function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 export interface TimelineSegment {
   action: Action;
   startMs: number;
@@ -30,24 +35,42 @@ export function resolveTimeline(slide: Slide): TimelineSegment[] {
 }
 
 function estimateDuration(a: Action): number {
+  const reduced = prefersReducedMotion();
   switch (a.type) {
-    case 'speech': return Math.max(2600, a.text.split(/\s+/).filter(Boolean).length * 480 + 600);
-    case 'wb_draw': return 800;
-    case 'wb_text': return 400;
-    case 'wb_shape': return 500;
-    case 'motion_projectile': return a.durationMs;
-    case 'motion_trail': return 3000;
-    case 'motion_vector': return 2000;
-    case 'motion_linear': return a.durationMs;
-    case 'play_video': return 3000;
-    case 'wait_user': return 0;
+    case 'speech':
+      return Math.max(2600, a.text.split(/\s+/).filter(Boolean).length * 480 + 600);
+    case 'wb_draw':
+      return reduced ? 0 : 800;
+    case 'wb_text':
+      return reduced ? 0 : 400;
+    case 'wb_shape':
+      return reduced ? 0 : 500;
+    case 'motion_projectile':
+    case 'motion_linear':
+      return reduced ? 0 : a.durationMs;
+    case 'motion_trail':
+      return 3000;
+    case 'motion_vector':
+      return 2000;
+    case 'play_video':
+      return 3000;
+    case 'camera':
+    case 'filter':
+    case 'transition':
+    case 'scene3d_camera':
+    case 'scene3d_prop':
+      return reduced ? 0 : a.durationMs;
+    case 'wait_user':
+      return 0;
     case 'canvas_glow':
     case 'canvas_particles':
-    case 'canvas_wave': return 0;
+    case 'canvas_wave':
     case 'ambient_twinkle':
     case 'ambient_pulse':
-    case 'ambient_orbit': return 0;
-    default: return 300;
+    case 'ambient_orbit':
+      return 0;
+    default:
+      return 300;
   }
 }
 
@@ -84,15 +107,20 @@ export class TimelineClock {
     this.startPerf = performance.now() - this.pausedAt;
     const gen = this.generation;
     const tick = () => {
-      if (gen !== this.generation) return;
+      if (gen !== this.generation || this.status !== 'playing') return;
       const elapsed = performance.now() - this.startPerf;
       this.pausedAt = elapsed;
 
       for (let i = 0; i < this.segments.length; i++) {
+        if (gen !== this.generation || this.status !== 'playing') return;
         const seg = this.segments[i];
         if (!this.fired.has(i) && elapsed >= seg.startMs) {
           this.fired.add(i);
           this.onActionFire(seg, gen);
+          if (this.status !== 'playing') {
+            this.onTick(this.snapshot(this.pausedAt));
+            return;
+          }
         }
       }
 
@@ -110,9 +138,15 @@ export class TimelineClock {
   }
 
   pause() {
-    if (this.raf) { cancelAnimationFrame(this.raf); this.raf = null; }
-    if (this.status === 'playing') this.status = 'paused';
-    this.pausedAt = this.startPerf ? performance.now() - this.startPerf : this.pausedAt;
+    if (this.raf) {
+      cancelAnimationFrame(this.raf);
+      this.raf = null;
+    }
+    if (this.status === 'playing') {
+      this.status = 'paused';
+      this.pausedAt = this.startPerf ? performance.now() - this.startPerf : this.pausedAt;
+      this.onTick(this.snapshot(this.pausedAt));
+    }
   }
 
   resume() {
@@ -121,7 +155,23 @@ export class TimelineClock {
     this.play();
   }
 
-  destroy() { this.generation++; this.pause(); this.segments = []; this.fired.clear(); }
+  getElapsed(): number {
+    if (this.status === 'playing' && this.startPerf) {
+      return performance.now() - this.startPerf;
+    }
+    return this.pausedAt;
+  }
+
+  destroy() {
+    this.generation++;
+    if (this.raf) {
+      cancelAnimationFrame(this.raf);
+      this.raf = null;
+    }
+    this.status = 'idle';
+    this.segments = [];
+    this.fired.clear();
+  }
 
   private snapshot(elapsed: number): ClockSnapshot {
     const active = this.segments
