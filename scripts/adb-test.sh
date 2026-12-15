@@ -26,11 +26,11 @@ adb shell am force-stop "$PKG" || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null
 sleep 3
 
-echo "[3/5] Проверка HTTP API (localhost:8080)..."
-adb forward tcp:8080 tcp:8080 >/dev/null 2>&1 || true
-curl -s --max-time 3 http://localhost:8080/api/health || echo "API: не отвечает (плагин стартует при загрузке, проверь logcat)"
+echo "[3/5] Проверка HTTP API (localhost:17342)..."
+adb forward tcp:17342 tcp:17342 >/dev/null 2>&1 || true
+curl -s --max-time 3 http://localhost:17342/api/health || echo "API: не отвечает (плагин стартует при загрузке, проверь logcat)"
 echo
-curl -s --max-time 3 "http://localhost:8080/api/logs?n=10" || echo "(logs недоступны)"
+curl -s --max-time 3 "http://localhost:17342/api/logs?n=10" || echo "(logs недоступны)"
 echo
 
 echo "[4/5] Native file log (через run-as):"

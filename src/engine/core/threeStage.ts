@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Action, Scene3dConfig, Scene3dObject } from './schema';
 import { prefersReducedMotion } from './clock';
 import type { EaseKind } from './executor';
@@ -16,6 +17,17 @@ interface Animated3dEntry {
   node: THREE.Object3D;
   spec: Scene3dObject;
   customUpdate?: (elapsedSec: number, dt: number) => void;
+  mixer?: THREE.AnimationMixer | null;
+}
+
+/** Pure fit for externally loaded glTF models: scale so bounding-sphere diameter == 2*targetR, return model center to negate. */
+export function gltfFit(box: THREE.Box3, targetR: number): { scale: number; center: THREE.Vector3 } {
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+  const d = size.length();
+  return { scale: d > 1e-6 ? (2 * targetR) / d : 1, center };
 }
 
 interface PropTween {
@@ -185,6 +197,8 @@ export class ThreeStageController {
   private frameId = 0;
   private disposed = false;
   private envTex: THREE.Texture | null = null;
+  private gltfLoader = new GLTFLoader();
+  private gltfGen = 0;
   private resizeObserver: ResizeObserver | null = null;
   private onContextLostBound: (e: Event) => void;
   private onContextRestoredBound: () => void;
@@ -279,7 +293,17 @@ export class ThreeStageController {
   }
 
   public clearScene() {
+    this.gltfGen++;
+    this.objects.forEach((e) => { e.mixer?.stopAllAction(); e.mixer = null; });
     this.scene.traverse((obj) => {
+      if (obj instanceof THREE.DirectionalLight) {
+        // Shadow maps are GPU render targets that geometry/material disposal
+        // does not touch — release them explicitly or every 3D slide leaks.
+        if (obj.shadow) {
+          obj.shadow.map?.dispose();
+          obj.shadow.map = null;
+        }
+      }
       if (obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.InstancedMesh) {
         obj.geometry.dispose();
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -540,11 +564,72 @@ export class ThreeStageController {
         return this.createPendulum(spec);
       case 'group':
         return { node: new THREE.Group(), spec };
+      case 'gltf':
+        return this.createGltf(spec);
       case 'particles':
         return this.createParticles(spec);
       default:
         return this.createPrimitive(spec);
     }
+  }
+
+  private disposeSubtree(root: THREE.Object3D) {
+    root.traverse((obj) => {
+      if (obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.InstancedMesh) {
+        obj.geometry.dispose();
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          for (const v of Object.values(m)) {
+            if (v && typeof v === 'object' && 'isTexture' in v) (v as THREE.Texture).dispose();
+          }
+          m.dispose();
+        });
+      }
+    });
+  }
+
+  private createGltf(spec: Scene3dObject): Animated3dEntry {
+    const node = new THREE.Group();
+    node.name = spec.id;
+    const entry: Animated3dEntry = { node, spec, mixer: null };
+    if (!spec.url) {
+      console.warn('[threeStage] gltf object without url:', spec.id);
+      return entry;
+    }
+    const gen = this.gltfGen;
+    const isStale = () => this.disposed || gen !== this.gltfGen || this.objects.get(spec.id) !== entry;
+    this.gltfLoader.loadAsync(spec.url).then((gltf) => {
+      if (isStale()) {
+        this.disposeSubtree(gltf.scene);
+        return;
+      }
+      gltf.scene.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(gltf.scene);
+      if (box.isEmpty()) {
+        console.warn('[threeStage] gltf model empty:', spec.id, spec.url);
+        return;
+      }
+      const fit = gltfFit(box, spec.radius || 1);
+      const holder = new THREE.Group();
+      holder.scale.setScalar(fit.scale);
+      gltf.scene.position.copy(fit.center.clone().multiplyScalar(-1));
+      gltf.scene.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          o.castShadow = !this.isSoftwareGl;
+          o.receiveShadow = !this.isSoftwareGl;
+        }
+      });
+      holder.add(gltf.scene);
+      node.add(holder);
+      if (spec.anim !== 'none' && gltf.animations.length > 0) {
+        const mixer = new THREE.AnimationMixer(gltf.scene);
+        gltf.animations.forEach((clip) => mixer.clipAction(clip).play());
+        entry.mixer = mixer;
+      }
+    }).catch((err) => {
+      if (!isStale()) console.warn('[threeStage] gltf load failed:', spec.id, spec.url, err);
+    });
+    return entry;
   }
 
   private createPrimitive(spec: Scene3dObject): Animated3dEntry {
@@ -1447,6 +1532,9 @@ export class ThreeStageController {
       if (customUpdate && !this.paused) {
         customUpdate(elapsedSec, dtSec);
       }
+      if (entry.mixer && !this.paused && dtSec > 0) {
+        entry.mixer.update(dtSec);
+      }
       if (spec.spin && dtSec > 0) {
         node.rotation.x += THREE.MathUtils.degToRad(spec.spin[0]) * dtSec;
         node.rotation.y += THREE.MathUtils.degToRad(spec.spin[1]) * dtSec;
@@ -1522,6 +1610,22 @@ export class ThreeStageController {
       this.frameId = requestAnimationFrame(this.tick);
     }
   };
+
+  /**
+   * Project a scene object's world position to normalized screen coords
+   * (0..1 across the canvas). Returns null when the object is unknown or
+   * behind the camera. Used to anchor 2D overlays (laser, callouts) to 3D
+   * objects so they follow OrbitControls rotation.
+   */
+  public projectObject(id: string): { x: number; y: number } | null {
+    const entry = this.objects.get(id);
+    if (!entry) return null;
+    const v = new THREE.Vector3();
+    entry.node.getWorldPosition(v);
+    v.project(this.camera);
+    if (v.z > 1 || v.z < -1) return null;
+    return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };
+  }
 
   public dispose() {
     if (this.disposed) return;

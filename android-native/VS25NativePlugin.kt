@@ -16,14 +16,26 @@ class VS25NativePlugin : Plugin() {
 
     override fun load() {
         securePrefs = SecurePrefsHelper(context)
-        ttsManager = TtsEngineManager(context) { type, genId, voiceId, durationMs, msg ->
-            val data = JSObject().put("type", type).put("generationId", genId).put("voiceId", voiceId)
-            if (durationMs != null) data.put("durationMs", durationMs)
-            if (msg != null) data.put("message", msg)
-            notifyListeners("ttsEvent", data)
-        }
+        ttsManager = TtsEngineManager(
+            context,
+            onEvent = { type, genId, voiceId, durationMs, msg ->
+                val data = JSObject().put("type", type).put("generationId", genId).put("voiceId", voiceId)
+                if (durationMs != null) data.put("durationMs", durationMs)
+                if (msg != null) data.put("message", msg)
+                notifyListeners("ttsEvent", data)
+            },
+            onProgress = { genId, voiceId, positionMs, fraction ->
+                val data = JSObject()
+                    .put("type", "progress")
+                    .put("generationId", genId)
+                    .put("voiceId", voiceId)
+                    .put("durationMs", positionMs)
+                    .put("progress", fraction.toDouble())
+                notifyListeners("ttsEvent", data)
+            }
+        )
         debugServer = DebugHttpServer.start(context) { cmd -> handleCommand(cmd) }
-        Vs25Logger.log(context, "INFO", "Plugin", "VS25NativePlugin loaded, debug server on :8080")
+        Vs25Logger.log(context, "INFO", "Plugin", "VS25NativePlugin loaded, debug server on :17342")
     }
 
     private fun handleCommand(cmd: Map<String, String>): String {
@@ -76,6 +88,17 @@ class VS25NativePlugin : Plugin() {
     @PluginMethod fun stopTts(call: PluginCall) {
         val gen = ttsManager.stop()
         notifyListeners("ttsEvent", JSObject().put("type", "cancelled").put("generationId", gen))
+        call.resolve()
+    }
+
+    /** Freeze the AudioTrack in place (no flush) — lesson pause resumes mid-phrase. */
+    @PluginMethod fun pauseTts(call: PluginCall) {
+        ttsManager.pausePlayback()
+        call.resolve()
+    }
+
+    @PluginMethod fun resumeTts(call: PluginCall) {
+        ttsManager.resumePlayback()
         call.resolve()
     }
 

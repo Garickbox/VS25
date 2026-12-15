@@ -1,4 +1,5 @@
 import type { Action, Slide } from './schema';
+import { loadTtsSettings } from '../../services/settings';
 
 export function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
@@ -30,6 +31,8 @@ export interface ActionFireHandle {
   waitForSpeech?: Promise<SpeechGateOutcome>;
   replaySpeech?: () => Promise<SpeechGateOutcome>;
   onSpeechStart?: (cb: (actualDurationMs: number) => void) => void;
+  /** Playback progress of the current phrase, 0..1 (native playback head or web estimate). */
+  onSpeechProgress?: (cb: (fraction: number) => void) => void;
 }
 
 interface ActiveSpeechGate {
@@ -41,6 +44,10 @@ interface ActiveSpeechGate {
   canFastForward: boolean;
   gateGen: number;
   replay?: () => Promise<SpeechGateOutcome>;
+  /** True while the clock is paused mid-phrase: the SAME gate promise stays
+   *  attached (native audio is suspended in place) instead of being cancelled
+   *  and replayed from zero on resume. */
+  suspended?: boolean;
 }
 
 export function resolveTimeline(slide: Slide): TimelineSegment[] {
@@ -60,12 +67,19 @@ function estimateDuration(a: Action): number {
   switch (a.type) {
     case 'speech': {
       const chars = a.text.trim().length;
-      return Math.max(2200, Math.round(chars * 78 + 600));
+      // Baseline estimate assumes the historical 1.12x speed; scale by the
+      // user-configured TTS speed so the plan is roughly right before the
+      // real duration arrives via onSpeechStart.
+      const speed = loadTtsSettings().speed;
+      const scaled = Math.round((chars * 78 + 600) * (1.12 / speed));
+      return Math.max(2200, scaled);
     }
     case 'wb_draw':
       return reduced ? 0 : 800;
     case 'wb_text':
       return reduced ? 0 : 480;
+    case 'wb_formula':
+      return reduced ? 0 : 900;
     case 'wb_shape':
       return reduced ? 0 : 500;
     case 'motion_projectile':
@@ -152,6 +166,9 @@ export class TimelineClock {
       seg.durationMs = Math.max(220, targetEnd - seg.startMs);
     }
     for (let j = gate.segIdx + 1; j < this.segments.length; j++) {
+      // Already-fired segments are history: shifting them would corrupt
+      // snapshot/active calculations and re-order things the viewer already saw.
+      if (this.fired.has(j)) continue;
       this.segments[j].startMs = Math.max(targetEnd, this.segments[j].startMs + delta);
       this.segments[j].endMs = Math.max(
         this.segments[j].startMs,
@@ -254,6 +271,25 @@ export class TimelineClock {
               if (this.activeGate !== gate) return;
               this.alignGateDuration(gate, actualDurMs);
             });
+            // Sub-phrase cues: fire referenced actions when the phrase's
+            // playback progress crosses their threshold, instead of waiting
+            // for the segment's scheduled (post-speech) start.
+            if (seg.action.type === 'speech' && seg.action.cues?.length) {
+              const cues = seg.action.cues;
+              const firedCues = new Set<number>();
+              handle.onSpeechProgress?.((fraction) => {
+                if (this.generation !== gen || this.gateCounter !== gateGen) return;
+                if (this.activeGate !== gate) return;
+                cues.forEach((cue, ci) => {
+                  if (firedCues.has(ci) || fraction < cue.at) return;
+                  firedCues.add(ci);
+                  const idx = this.segments.findIndex((s) => s.action.id === cue.actionId);
+                  if (idx < 0 || this.fired.has(idx)) return;
+                  this.fired.add(idx);
+                  this.onActionFire(this.segments[idx], gen);
+                });
+              });
+            }
             this.attachGatePromise(gate, handle.waitForSpeech);
           }
           if (this.status !== 'playing') {
@@ -291,7 +327,10 @@ export class TimelineClock {
           this.activeGate.settled = true;
           this.activeGate.canFastForward = true;
         } else {
-          this.gateCounter++;
+          // Suspend, do NOT cancel: the caller pauses the audio track in
+          // place, so the pending gate promise remains valid and resume()
+          // continues the same phrase instead of replaying it from zero.
+          this.activeGate.suspended = true;
         }
       }
       this.onTick(this.snapshot(this.pausedAt));
@@ -300,7 +339,12 @@ export class TimelineClock {
 
   resume() {
     if (this.status !== 'paused') return;
-    if (this.activeGate && !this.activeGate.settled && this.activeGate.replay) {
+    if (this.activeGate && !this.activeGate.settled && this.activeGate.suspended) {
+      // Audio was paused in place by the caller: just continue the timeline,
+      // the original gate promise is still attached and will settle when
+      // playback actually finishes.
+      this.activeGate.suspended = false;
+    } else if (this.activeGate && !this.activeGate.settled && this.activeGate.replay) {
       const gate = this.activeGate;
       const gateGen = ++this.gateCounter;
       gate.gateGen = gateGen;
@@ -308,6 +352,37 @@ export class TimelineClock {
     }
     this.startPerf = performance.now() - this.pausedAt;
     this.play();
+  }
+
+  /**
+   * Deterministic seek within the loaded slide: every segment starting at or
+   * before `targetMs` is marked fired (the caller replays those actions
+   * instantly to rebuild the visual state) and playback continues from
+   * `targetMs`. Leaves the clock paused — call play() to continue.
+   */
+  seekTo(targetMs: number): TimelineSegment[] {
+    const target = Math.max(0, Math.min(targetMs, this.totalMs));
+    this.clearTimers();
+    if (this.raf) {
+      cancelAnimationFrame(this.raf);
+      this.raf = null;
+    }
+    this.generation++;
+    this.gateCounter++;
+    this.activeGate = null;
+    this.fired.clear();
+    const passed: TimelineSegment[] = [];
+    this.segments.forEach((seg, i) => {
+      if (seg.startMs <= target) {
+        this.fired.add(i);
+        passed.push(seg);
+      }
+    });
+    this.pausedAt = target;
+    this.startPerf = 0;
+    this.status = 'paused';
+    this.onTick(this.snapshot(target));
+    return passed;
   }
 
   getElapsed(): number {

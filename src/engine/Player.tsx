@@ -7,18 +7,24 @@ import {
 } from './core/clock';
 import {
   animateAmbient,
+  animateAnchors,
   animateMotions,
+  animateStageTimed,
+  setStageVideosPaused,
   createStageState,
   destroyStageState,
   executeAction,
   updateCameraViewBox,
+  unlockAudio,
   type FilterValues,
   type TransitionKind,
 } from './core/executor';
 import { renderCanvas } from './core/canvas';
 import type { ThreeStageController } from './core/threeStage';
 import { QuizOverlay } from './player/QuizOverlay';
+import { LabWidget } from './player/LabWidget';
 import { ttsService } from '../services/ttsService';
+import { loadTtsSettings, saveTtsSettings } from '../services/settings';
 import { logger } from '../services/logger';
 
 type WaitUserAction = Extract<Action, { type: 'wait_user' }>;
@@ -50,6 +56,17 @@ function loadThreeModule() {
   }
   return threeModulePromise;
 }
+
+function preloadWithSettings(text: string): void {
+  const t = loadTtsSettings();
+  ttsService.preloadNext(text, t.voiceId, t.speed, {
+    pitchSemitones: t.pitchSemitones,
+    timbre: t.timbre,
+    deHiss: t.deHiss,
+  });
+}
+
+const TTS_SPEED_PRESETS = [0.9, 1.0, 1.12, 1.25, 1.4];
 
 function formatTime(ms: number): string {
   const sec = Math.max(0, Math.floor(ms / 1000));
@@ -143,6 +160,7 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
   const [error, setError] = useState<string | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
+  const [ttsSpeed, setTtsSpeed] = useState<number>(() => loadTtsSettings().speed);
   const [waitingUser, setWaitingUser] = useState<WaitUserAction | null>(null);
   const [caption, setCaption] = useState<string>('');
   const [clockSnap, setClockSnap] = useState<Pick<ClockSnapshot, 'progress' | 'elapsedMs' | 'totalMs'>>({
@@ -181,6 +199,9 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
   const waitingRef = useRef(false);
   const isWebglRef = useRef(false);
   const sceneTimeRef = useRef(0);
+  /** Target of a pending intra-slide seek, consumed by the slide effect. */
+  const pendingSeekRef = useRef<number | null>(null);
+  const seekWasPausedRef = useRef(false);
   const lastFramePerfRef = useRef(0);
   const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
   const transitionTimersRef = useRef<number[]>([]);
@@ -303,6 +324,7 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
 
   useEffect(() => {
     pausedRef.current = paused;
+    if (stageRef.current) setStageVideosPaused(stageRef.current, paused || Boolean(waitingUser));
     threeCtrlRef.current?.setPaused(paused || Boolean(waitingUser));
   }, [paused, waitingUser]);
 
@@ -365,7 +387,7 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
         onSpeechCaption: (text) => setCaption(text),
         onWaitUser: (act) => {
           clockRef.current?.pause();
-          void ttsService.stop();
+          void ttsService.pausePlayback();
           setWaitingUser(act);
         },
         onScene3dCamera: (act) => {
@@ -458,7 +480,7 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
           if (curIdx >= 0) {
             const nextSpeech = slide.actions.slice(curIdx + 1).find((a) => a.type === 'speech');
             if (nextSpeech && nextSpeech.type === 'speech') {
-              ttsService.preloadNext(nextSpeech.text, 'irina', 1.12);
+              preloadWithSettings(nextSpeech.text);
             }
           }
         }
@@ -470,16 +492,30 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
     );
     clockRef.current = clock;
     clock.load(slide);
-    const firstSpeech = slide.actions.find((a) => a.type === 'speech');
-    if (firstSpeech && firstSpeech.type === 'speech') {
-      ttsService.preloadNext(firstSpeech.text, 'irina', 1.12);
+    // Intra-slide seek: rebuild the visual state by replaying every action
+    // that starts before the target instantly (silent), then continue.
+    const seekTarget = pendingSeekRef.current;
+    pendingSeekRef.current = null;
+    const resumePaused = seekTarget !== null && seekWasPausedRef.current;
+    seekWasPausedRef.current = false;
+    if (seekTarget !== null && svgRef.current) {
+      const passed = clock.seekTo(seekTarget);
+      passed.forEach((seg) => {
+        if (svgRef.current) {
+          executeAction(stageRef.current, seg.action, svgRef.current, seg.startMs, { instant: true });
+        }
+      });
     }
-    void ttsService.stop().catch(() => {}).finally(() => {
-      if (!cancelled) clock.play();
-    });
-    setPaused(false);
-    pausedRef.current = false;
-    sceneTimeRef.current = 0;
+    const firstSpeech = slide.actions.find((a) => a.type === 'speech');
+    if (seekTarget === null && firstSpeech && firstSpeech.type === 'speech') {
+      preloadWithSettings(firstSpeech.text);
+    }
+    // Don't gate the clock on stop() roundtrip: speakAndAwait already waits its stopChain.
+    void ttsService.stop().catch(() => {});
+    if (!cancelled && !resumePaused) clock.play();
+    setPaused(resumePaused);
+    pausedRef.current = resumePaused;
+    sceneTimeRef.current = seekTarget ?? 0;
     lastFramePerfRef.current = performance.now();
 
     const loop = (nowPerf: number) => {
@@ -504,6 +540,14 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
         );
         animateMotions(stageRef.current, svgRef.current, virtualNow);
         animateAmbient(stageRef.current, virtualNow);
+        animateStageTimed(stageRef.current, virtualNow);
+        if (stageRef.current.anchors.length && threeCtrlRef.current) {
+          const ctrl = threeCtrlRef.current;
+          animateAnchors(stageRef.current, (id) => {
+            const p = ctrl.projectObject(id);
+            return p ? { x: p.x * W, y: p.y * H } : null;
+          });
+        }
       }
 
       if (canvasRef.current) {
@@ -550,11 +594,12 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
   const togglePause = () => {
     if (!clockRef.current || waitingUser) return;
     if (paused) {
+      void ttsService.resumePlayback();
       clockRef.current.resume();
       setPaused(false);
     } else {
       clockRef.current.pause();
-      void ttsService.stop();
+      void ttsService.pausePlayback();
       setPaused(true);
     }
   };
@@ -562,6 +607,7 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
   const handleContinueFromQuiz = () => {
     setWaitingUser(null);
     if (!paused && clockRef.current) {
+      void ttsService.resumePlayback();
       clockRef.current.resume();
     }
   };
@@ -576,6 +622,17 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
     setPaused(false);
   };
 
+  /** Rewind/forward inside the current slide by rebuilding it at `targetMs`. */
+  const seekToMs = (targetMs: number) => {
+    if (!lesson) return;
+    const clamped = Math.max(0, Math.min(targetMs, clockSnap.totalMs));
+    pendingSeekRef.current = clamped;
+    seekWasPausedRef.current = paused;
+    finishedSlides.current.delete(slideIdx);
+    setWaitingUser(null);
+    setRestartSeq((n) => n + 1);
+  };
+
   const stepSlide = (delta: number) => {
     if (!lesson) return;
     void ttsService.stop();
@@ -583,6 +640,7 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
   };
 
   const handlePointerDown = (e: React.PointerEvent) => {
+    unlockAudio();
     pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
   };
 
@@ -831,6 +889,7 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
         {waitingUser && (
           <QuizOverlay action={waitingUser} onContinue={handleContinueFromQuiz} />
         )}
+        <LabWidget />
       </div>
 
       {/* Dedicated subtitle bar (fixed height prevents WebGL resize jitter and stage overlap) */}
@@ -877,17 +936,45 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
           zIndex: 4,
         }}
       >
-        <div style={{ height: 3, background: 'rgba(255,255,255,.06)' }}>
-          <div
-            style={{
-              height: '100%',
-              width: `${clockSnap.progress * 100}%`,
-              background: 'linear-gradient(90deg,#22d3ee,#a78bfa)',
-              transition: 'width .1s',
-            }}
+        <div
+          style={{ padding: '2px 12px 0' }}
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <input
+            type="range"
+            min={0}
+            max={1000}
+            value={Math.round(clockSnap.progress * 1000)}
+            onChange={(e) => seekToMs((Number(e.target.value) / 1000) * clockSnap.totalMs)}
+            style={{ width: '100%', height: 22, accentColor: '#22d3ee', cursor: 'pointer' }}
+            title="Перемотка внутри слайда"
+            aria-label="Перемотка внутри слайда"
           />
         </div>
         <div style={{ padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <button
+            data-control
+            onClick={(e) => {
+              e.stopPropagation();
+              seekToMs(clockSnap.elapsedMs - 5000);
+            }}
+            style={{ ...iconBtn, fontSize: 11, minWidth: 42 }}
+            title="Назад на 5 секунд"
+          >
+            −5с
+          </button>
+          <button
+            data-control
+            onClick={(e) => {
+              e.stopPropagation();
+              seekToMs(clockSnap.elapsedMs + 5000);
+            }}
+            style={{ ...iconBtn, fontSize: 11, minWidth: 42 }}
+            title="Вперёд на 5 секунд"
+          >
+            +5с
+          </button>
           <button
             data-control
             disabled={slideIdx === 0}
@@ -941,6 +1028,20 @@ export function OpenMAICPlayer({ lessonJson, mode = 'student', onExit, onFinish 
               </div>
             )}
           </div>
+          <button
+            data-control
+            onClick={(e) => {
+              e.stopPropagation();
+              const cur = loadTtsSettings();
+              const next = TTS_SPEED_PRESETS.find((s) => s > cur.speed + 0.01) ?? TTS_SPEED_PRESETS[0];
+              saveTtsSettings({ ...cur, speed: next });
+              setTtsSpeed(next);
+            }}
+            style={{ ...iconBtn, fontSize: 12, minWidth: 52 }}
+            title="Скорость речи (применится со следующей фразы)"
+          >
+            {ttsSpeed.toFixed(2).replace(/\.?0+$/, '')}×
+          </button>
           <button
             data-control
             onClick={(e) => {

@@ -2,6 +2,9 @@ import type { Action } from './schema';
 import { createCanvasState, addCanvasAction, type CanvasState } from './canvas';
 import { prefersReducedMotion, type ActionFireHandle, type SpeechGateOutcome } from './clock';
 import { ttsService } from '../../services/ttsService';
+import { loadTtsSettings } from '../../services/settings';
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -55,6 +58,21 @@ export interface StageState {
   camera: CameraAnimState;
   timers: number[];
   callbacks: StageCallbacks;
+  /** Elements that disappear at a virtual-time deadline (spotlight, laser).
+   *  Driven by animateStageTimed() so they freeze with the lesson clock
+   *  instead of expiring on wall-clock setTimeout during pause. */
+  timed: Array<{ endsAt: number; cleanup: () => void }>;
+  /** wb_draw stroke reveals, progressed by virtual time. */
+  draws: Array<{ el: SVGPathElement; len: number; startedAt: number; durationMs: number }>;
+  /** wb_text clip reveals, progressed by virtual time. */
+  texts: Array<{ rect: SVGRectElement; targetW: number; startedAt: number; durationMs: number }>;
+  /** Embedded videos: currentTime is kept in sync with virtual time. */
+  videos: Array<{ el: HTMLVideoElement; startedAt: number }>;
+  videosPaused: boolean;
+  /** Opacity reveals (wb_formula), progressed by virtual time. */
+  fades: Array<{ el: SVGElement; startedAt: number; durationMs: number }>;
+  /** 2D laser overlays anchored to 3D objects; re-projected every frame. */
+  anchors: Array<{ line: SVGLineElement; dot: SVGCircleElement; objectId: string; fallbackX: number; fallbackY: number }>;
 }
 
 export function defaultCameraPose(fov = 48): CameraPose {
@@ -78,6 +96,13 @@ export function createStageState(callbacks: StageCallbacks = {}, fov = 48): Stag
     },
     timers: [],
     callbacks,
+    timed: [],
+    draws: [],
+    texts: [],
+    videos: [],
+    videosPaused: false,
+    fades: [],
+    anchors: [],
   };
 }
 
@@ -86,6 +111,17 @@ export function destroyStageState(state: StageState): void {
   state.timers.length = 0;
   state.ambient.clear();
   state.motions.clear();
+  state.timed.length = 0;
+  state.draws.length = 0;
+  state.texts.length = 0;
+  state.videos.forEach((v) => {
+    try {
+      v.el.pause();
+    } catch { /* noop */ }
+  });
+  state.videos.length = 0;
+  state.fades.length = 0;
+  state.anchors.length = 0;
 }
 
 let audioCtx: AudioContext | null = null;
@@ -103,42 +139,125 @@ function getAudio(): AudioContext | null {
   return audioCtx;
 }
 
-let speechGenCounter = 1;
-function playSpeech(text: string, onStart?: (durationMs?: number) => void): Promise<SpeechGateOutcome> {
-  const genId = speechGenCounter++;
-  const words = text.split(/\s+/).filter(Boolean).length;
-  const timeoutMs = Math.max(45000, words * 1400 + 15000);
-  return ttsService.speakAndAwait(text, 'irina', 1.12, genId, timeoutMs, onStart);
+/** Create/resume the WebAudio context from a user gesture (lesson tap), so
+ *  play_sound effects are not silently scheduled on a suspended context. */
+export function unlockAudio(): void {
+  const ctx = getAudio();
+  if (ctx && ctx.state === 'suspended') void ctx.resume().catch(() => {});
 }
 
+let speechGenCounter = 1;
+function playSpeech(
+  text: string,
+  onStart?: (durationMs?: number) => void,
+  onProgress?: (fraction: number) => void,
+): Promise<SpeechGateOutcome> {
+  const genId = speechGenCounter++;
+  const tts = loadTtsSettings();
+  const words = text.split(/\s+/).filter(Boolean).length;
+  const timeoutMs = Math.max(45000, Math.round((words * 1400 + 15000) * (1.12 / tts.speed)));
+  return ttsService.speakAndAwait(text, tts.voiceId, tts.speed, genId, timeoutMs, onStart, onProgress, {
+    pitchSemitones: tts.pitchSemitones,
+    timbre: tts.timbre,
+    deHiss: tts.deHiss,
+  });
+}
+
+let noiseBufferCache: AudioBuffer | null = null;
+function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (noiseBufferCache && noiseBufferCache.sampleRate === ctx.sampleRate) return noiseBufferCache;
+  const len = Math.floor(ctx.sampleRate * 0.5);
+  noiseBufferCache = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = noiseBufferCache.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  return noiseBufferCache;
+}
+
+interface SoundSpec {
+  freq: number;
+  endFreq?: number;
+  dur: number;
+  type: OscillatorType;
+  peak: number;
+  /** Relative level of the filtered-noise layer (whoosh/thud/launch). */
+  noise?: number;
+  noiseFreq?: number;
+  /** Extra partial at freq*ratio, e.g. a bell-ish harmonic for ding. */
+  partial?: number;
+}
+
+const SOUND_SPECS: Record<string, SoundSpec> = {
+  launch: { freq: 180, endFreq: 42, dur: 0.38, type: 'sawtooth', peak: 0.10, noise: 0.10, noiseFreq: 900 },
+  thud: { freq: 72, endFreq: 34, dur: 0.28, type: 'sine', peak: 0.20, noise: 0.08, noiseFreq: 220 },
+  ding: { freq: 880, dur: 0.34, type: 'sine', peak: 0.12, partial: 2.76 },
+  buzz: { freq: 160, dur: 0.22, type: 'square', peak: 0.07 },
+  whoosh: { freq: 420, endFreq: 140, dur: 0.4, type: 'sine', peak: 0.05, noise: 0.16, noiseFreq: 1400 },
+};
+
+/**
+ * Procedural SFX with an ADSR-style envelope (fast attack, exponential
+ * decay to a sustain floor, click-free release) plus a filtered-noise
+ * layer where the sound needs air (whoosh, thud, launch).
+ */
 export function playSound(kind: string) {
   const ctx = getAudio();
   if (!ctx) return;
   if (ctx.state === 'suspended') {
     void ctx.resume().catch(() => {});
   }
-  const map: Record<string, [number, number, OscillatorType]> = {
-    launch: [180, 0.35, 'sawtooth'],
-    thud: [70, 0.3, 'sine'],
-    ding: [880, 0.22, 'sine'],
-    buzz: [160, 0.25, 'sawtooth'],
-    whoosh: [420, 0.38, 'sine'],
+  const spec = SOUND_SPECS[kind] ?? { freq: 440, dur: 0.22, type: 'sine' as OscillatorType, peak: 0.1 };
+  const t0 = ctx.currentTime;
+  const attack = 0.008;
+  const decay = Math.min(0.09, spec.dur * 0.3);
+  const sustain = spec.peak * 0.55;
+  const releaseStart = t0 + Math.max(attack + decay, spec.dur - 0.05);
+
+  const adsr = (gain: GainNode, peak: number) => {
+    const s = sustain * (peak / spec.peak);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t0 + attack);
+    gain.gain.exponentialRampToValueAtTime(Math.max(s, 0.0002), t0 + attack + decay);
+    gain.gain.setValueAtTime(Math.max(s, 0.0002), releaseStart);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + spec.dur);
   };
-  const [freq, dur, type] = map[kind] ?? [440, 0.2, 'sine'];
+
   const o = ctx.createOscillator();
   const g = ctx.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, ctx.currentTime);
-  if (kind === 'launch' || kind === 'thud') {
-    o.frequency.exponentialRampToValueAtTime(kind === 'launch' ? 40 : 30, ctx.currentTime + dur);
-  } else if (kind === 'whoosh') {
-    o.frequency.exponentialRampToValueAtTime(140, ctx.currentTime + dur);
-  }
-  g.gain.setValueAtTime(0.12, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+  o.type = spec.type;
+  o.frequency.setValueAtTime(spec.freq, t0);
+  if (spec.endFreq) o.frequency.exponentialRampToValueAtTime(spec.endFreq, t0 + spec.dur);
+  adsr(g, spec.peak);
   o.connect(g).connect(ctx.destination);
-  o.start();
-  o.stop(ctx.currentTime + dur);
+  o.start(t0);
+  o.stop(t0 + spec.dur + 0.02);
+
+  if (spec.partial) {
+    const p = ctx.createOscillator();
+    const pg = ctx.createGain();
+    p.type = 'sine';
+    p.frequency.setValueAtTime(spec.freq * spec.partial, t0);
+    adsr(pg, spec.peak * 0.35);
+    p.connect(pg).connect(ctx.destination);
+    p.start(t0);
+    p.stop(t0 + spec.dur + 0.02);
+  }
+
+  if (spec.noise) {
+    const src = ctx.createBufferSource();
+    src.buffer = getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = kind === 'whoosh' ? 'bandpass' : 'lowpass';
+    filter.frequency.setValueAtTime(spec.noiseFreq ?? 800, t0);
+    if (kind === 'whoosh') {
+      filter.Q.value = 1.1;
+      filter.frequency.exponentialRampToValueAtTime((spec.noiseFreq ?? 1400) * 0.35, t0 + spec.dur);
+    }
+    const ng = ctx.createGain();
+    adsr(ng, spec.noise);
+    src.connect(filter).connect(ng).connect(ctx.destination);
+    src.start(t0);
+    src.stop(t0 + spec.dur + 0.02);
+  }
 }
 
 function easeValue(t: number, kind: EaseKind): number {
@@ -151,12 +270,20 @@ function easeValue(t: number, kind: EaseKind): number {
     : 1 - Math.pow(-2 * clamped + 2, 3) / 2;
 }
 
+export interface ExecuteActionOptions {
+  /** Seek replay mode: rebuild visual state instantly — no speech audio, no
+   *  quiz stops, no transition flashes, no sound bursts. */
+  instant?: boolean;
+}
+
 export function executeAction(
   state: StageState,
   action: Action,
   svg: SVGSVGElement,
   nowMs = 0,
+  opts?: ExecuteActionOptions,
 ): ActionFireHandle | void {
+  const instant = opts?.instant ?? false;
   const reduced = prefersReducedMotion();
 
   switch (action.type) {
@@ -168,20 +295,29 @@ export function executeAction(
 
     case 'speech': {
       state.callbacks.onSpeechCaption?.(action.text);
+      if (instant) break;
       let startCb: ((dur: number) => void) | undefined;
-      const waitForSpeech = playSpeech(action.text, (dur) => {
-        if (dur && dur > 0) startCb?.(dur);
-      });
+      let progressCb: ((fraction: number) => void) | undefined;
+      const speakOnce = () =>
+        playSpeech(
+          action.text,
+          (dur) => {
+            if (dur && dur > 0) startCb?.(dur);
+          },
+          (fraction) => progressCb?.(fraction),
+        );
+      const waitForSpeech = speakOnce();
       return {
         waitForSpeech,
         onSpeechStart: (cb) => {
           startCb = cb;
         },
+        onSpeechProgress: (cb) => {
+          progressCb = cb;
+        },
         replaySpeech: () => {
           state.callbacks.onSpeechCaption?.(action.text);
-          return playSpeech(action.text, (dur) => {
-            if (dur && dur > 0) startCb?.(dur);
-          });
+          return speakOnce();
         },
       };
     }
@@ -225,12 +361,13 @@ export function executeAction(
         contrast: action.contrast,
         blur: action.blur,
         css,
-        durationMs: reduced ? 0 : action.durationMs,
+        durationMs: reduced || instant ? 0 : action.durationMs,
       });
       break;
     }
 
     case 'transition':
+      if (instant) break;
       state.callbacks.onTransition?.(
         action.kind,
         reduced ? 0 : action.durationMs,
@@ -283,11 +420,13 @@ export function executeAction(
       dim.setAttribute('opacity', '0.40');
       dim.setAttribute('mask', `url(#${mask.id})`);
       svg.appendChild(dim);
-      const tid = window.setTimeout(() => {
-        dim.remove();
-        mask.remove();
-      }, 2500);
-      state.timers.push(tid);
+      state.timed.push({
+        endsAt: nowMs + 2500,
+        cleanup: () => {
+          dim.remove();
+          mask.remove();
+        },
+      });
       break;
     }
 
@@ -311,11 +450,16 @@ export function executeAction(
       dot.setAttribute('filter', 'url(#glow-soft)');
       svg.appendChild(line);
       svg.appendChild(dot);
-      const tid = window.setTimeout(() => {
-        line.remove();
-        dot.remove();
-      }, 1800);
-      state.timers.push(tid);
+      if (action.anchorId) {
+        state.anchors.push({ line, dot, objectId: action.anchorId, fallbackX: action.x, fallbackY: action.y });
+      }
+      state.timed.push({
+        endsAt: nowMs + 1800,
+        cleanup: () => {
+          line.remove();
+          dot.remove();
+        },
+      });
       break;
     }
 
@@ -352,13 +496,11 @@ export function executeAction(
           const len = (p as SVGPathElement).getTotalLength();
           p.style.strokeDasharray = String(len);
           p.style.strokeDashoffset = String(len);
-          p.getBoundingClientRect();
-          p.style.transition = 'stroke-dashoffset 0.8s ease';
-          requestAnimationFrame(() => {
-            p.style.strokeDashoffset = '0';
-          });
+          // Progress is driven by virtual time in animateStageTimed(), so
+          // the stroke freezes on pause and lands correctly after a seek.
+          state.draws.push({ el: p as SVGPathElement, len, startedAt: nowMs, durationMs: 800 });
         } catch {
-          /* noop */
+          /* noop — path stays fully visible */
         }
       }
       break;
@@ -393,17 +535,38 @@ export function executeAction(
           r.setAttribute('y', String(bbox.y - 6));
           r.setAttribute('width', '0');
           r.setAttribute('height', String(Math.max(16, bbox.height + 12)));
-          r.style.transition = 'width 0.52s cubic-bezier(0.22, 1, 0.36, 1)';
           cp.appendChild(r);
           svg.appendChild(cp);
           t.setAttribute('clip-path', `url(#${clipId})`);
-          r.getBoundingClientRect();
-          requestAnimationFrame(() => {
-            r.setAttribute('width', String(targetW));
-          });
+          state.texts.push({ rect: r as unknown as SVGRectElement, targetW, startedAt: nowMs, durationMs: 520 });
         } catch {
           /* fallback cleanly if getBBox unavailable */
         }
+      }
+      break;
+    }
+
+    case 'wb_formula': {
+      const fo = document.createElementNS(NS, 'foreignObject');
+      const boxW = 380;
+      const boxH = Math.max(54, Math.round(action.size * 2.8));
+      const alignedLeft = action.align === 'left';
+      fo.setAttribute('x', String(alignedLeft ? action.x : action.x - boxW / 2));
+      fo.setAttribute('y', String(action.y - boxH / 2));
+      fo.setAttribute('width', String(boxW));
+      fo.setAttribute('height', String(boxH));
+      const div = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
+      div.setAttribute('style', `width:100%;height:100%;display:flex;align-items:center;justify-content:${alignedLeft ? 'flex-start' : 'center'};color:${action.color};font-size:${action.size}px;overflow:hidden;`);
+      try {
+        div.innerHTML = katex.renderToString(action.tex, { throwOnError: false, displayMode: true, strict: 'ignore' });
+      } catch {
+        div.textContent = action.tex;
+      }
+      fo.appendChild(div);
+      svg.appendChild(fo);
+      if (!reduced) {
+        fo.setAttribute('opacity', '0');
+        state.fades.push({ el: fo, startedAt: nowMs, durationMs: 700 });
       }
       break;
     }
@@ -483,7 +646,7 @@ export function executeAction(
       break;
 
     case 'play_sound':
-      playSound(action.sound);
+      if (!instant) playSound(action.sound);
       break;
 
     case 'play_video': {
@@ -499,14 +662,21 @@ export function executeAction(
       vid.src = action.src;
       vid.autoplay = true;
       vid.muted = true;
+      vid.playsInline = true;
       vid.setAttribute('style', 'width:100%;height:100%;object-fit:cover;');
       fo.appendChild(vid);
       svg.appendChild(fo);
+      state.videos.push({ el: vid, startedAt: nowMs });
+      if (state.videosPaused) {
+        try {
+          vid.pause();
+        } catch { /* noop */ }
+      }
       break;
     }
 
     case 'wait_user':
-      state.callbacks.onWaitUser?.(action);
+      if (!instant) state.callbacks.onWaitUser?.(action);
       break;
   }
 }
@@ -691,5 +861,90 @@ export function animateAmbient(state: StageState, nowMs: number): void {
       el.setAttribute('cx', String(action.cx + Math.cos(ang) * action.rx));
       el.setAttribute('cy', String(action.cy + Math.sin(ang) * action.ry));
     }
+  });
+}
+
+/**
+ * Advances everything that is driven by virtual (lesson) time rather than
+ * wall-clock time: wb_draw/wb_text reveals, spotlight/laser expiry and
+ * embedded-video position. Called every Player frame with the frozen-on-
+ * pause sceneTime, so pause truly freezes the board and a seek lands on the
+ * correct intermediate state (draws registered with their original start).
+ */
+export function animateStageTimed(state: StageState, nowMs: number): void {
+  // Expired one-shot overlays (spotlight dim/mask, laser line/dot).
+  for (let i = state.timed.length - 1; i >= 0; i--) {
+    if (nowMs >= state.timed[i].endsAt) {
+      const [item] = state.timed.splice(i, 1);
+      item.cleanup();
+    }
+  }
+  // Stroke reveals.
+  for (let i = state.draws.length - 1; i >= 0; i--) {
+    const d = state.draws[i];
+    const p = d.durationMs <= 0 ? 1 : Math.min(1, Math.max(0, (nowMs - d.startedAt) / d.durationMs));
+    d.el.style.strokeDashoffset = String(d.len * (1 - easeValue(p, 'easeOutCubic')));
+    if (p >= 1) state.draws.splice(i, 1);
+  }
+  // Text clip reveals.
+  for (let i = state.texts.length - 1; i >= 0; i--) {
+    const t = state.texts[i];
+    const p = t.durationMs <= 0 ? 1 : Math.min(1, Math.max(0, (nowMs - t.startedAt) / t.durationMs));
+    t.rect.setAttribute('width', String(t.targetW * easeValue(p, 'easeOutCubic')));
+    if (p >= 1) state.texts.splice(i, 1);
+  }
+  // Opacity reveals (wb_formula).
+  for (let i = state.fades.length - 1; i >= 0; i--) {
+    const f = state.fades[i];
+    const p = f.durationMs <= 0 ? 1 : Math.min(1, Math.max(0, (nowMs - f.startedAt) / f.durationMs));
+    f.el.setAttribute('opacity', String(easeValue(p, 'easeOutCubic')));
+    if (p >= 1) state.fades.splice(i, 1);
+  }
+  // Videos: keep playhead aligned with virtual time (also corrects drift
+  // and positions the video right after a seek once metadata has loaded).
+  for (const v of state.videos) {
+    const el = v.el;
+    if (!Number.isFinite(el.duration) || el.duration <= 0 || el.readyState < 1) continue;
+    const desired = Math.min(el.duration, Math.max(0, (nowMs - v.startedAt) / 1000));
+    if (Math.abs(el.currentTime - desired) > 0.35) {
+      try {
+        el.currentTime = desired;
+      } catch { /* seek not ready yet — next frame retries */ }
+    }
+  }
+}
+
+/**
+ * Re-project 3D-anchored laser overlays onto their objects for this frame.
+ * `project` maps a 3D object id to SVG coordinates, or null when the object
+ * is behind the camera / missing (fallback static coords are kept).
+ */
+export function animateAnchors(
+  state: StageState,
+  project: (objectId: string) => { x: number; y: number } | null,
+): void {
+  for (let i = state.anchors.length - 1; i >= 0; i--) {
+    const a = state.anchors[i];
+    if (!a.line.isConnected) {
+      state.anchors.splice(i, 1);
+      continue;
+    }
+    const p = project(a.objectId);
+    const x = p ? p.x : a.fallbackX;
+    const y = p ? p.y : a.fallbackY;
+    a.line.setAttribute('x2', String(x));
+    a.line.setAttribute('y2', String(y));
+    a.dot.setAttribute('cx', String(x));
+    a.dot.setAttribute('cy', String(y));
+  }
+}
+
+export function setStageVideosPaused(state: StageState, paused: boolean): void {
+  state.videosPaused = paused;
+  state.videos.forEach((v) => {
+    try {
+      if (paused) v.el.pause();
+      else void v.el.play().catch(() => { /* autoplay may need a gesture */ });
+    } catch { /* noop */ }
   });
 }

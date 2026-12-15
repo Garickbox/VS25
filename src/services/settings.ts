@@ -1,3 +1,5 @@
+import { VS25Native, isNativePlatform } from './nativeBridge';
+
 export type LlmProvider = 'custom' | 'deepseek' | 'gemini';
 
 export interface LlmSettings {
@@ -53,11 +55,135 @@ export const DEFAULT_SETTINGS: LlmSettings = {
 };
 
 const KEY = 'vs25_llm_settings';
+// ---------------------------------------------------------------------------
+// LLM settings storage — in-memory cache + native secure storage for keys.
+// On Android the API keys must NOT sit in plain localStorage: they are kept
+// in SecurePrefsHelper via VS25Native setSecret/getSecret, and only the
+// non-secret remainder of the settings is persisted to localStorage.
+// On web there is no secure store, so keys stay in localStorage as before.
+// ---------------------------------------------------------------------------
+
+let memorySettings: LlmSettings | null = null;
+let hydratePromise: Promise<LlmSettings> | null = null;
+
+const SECRET_FIELDS: Array<{ field: 'apiKey' | 'customApiKey' | 'geminiApiKey'; storageKey: string }> = [
+  { field: 'apiKey', storageKey: 'vs25.llm.apiKey' },
+  { field: 'customApiKey', storageKey: 'vs25.llm.customApiKey' },
+  { field: 'geminiApiKey', storageKey: 'vs25.llm.geminiApiKey' },
+];
+
 export function loadSettings(): LlmSettings {
-  try { const raw = localStorage.getItem(KEY); return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : DEFAULT_SETTINGS; }
-  catch { return DEFAULT_SETTINGS; }
+  if (memorySettings) return { ...memorySettings };
+  try {
+    const raw = localStorage.getItem(KEY);
+    const parsed = raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : { ...DEFAULT_SETTINGS };
+    memorySettings = parsed;
+    return { ...parsed };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
 }
-export function saveSettings(s: LlmSettings): void { localStorage.setItem(KEY, JSON.stringify(s)); }
+
+export function saveSettings(s: LlmSettings): void {
+  memorySettings = { ...s };
+  const native = isNativePlatform();
+  try {
+    const toStore = native ? { ...s, apiKey: '', customApiKey: '', geminiApiKey: '' } : s;
+    localStorage.setItem(KEY, JSON.stringify(toStore));
+  } catch { /* storage unavailable */ }
+  if (native) {
+    void Promise.allSettled(
+      SECRET_FIELDS.map(({ field, storageKey }) => VS25Native.setSecret({ key: storageKey, value: s[field] ?? '' })),
+    );
+  }
+}
+
+/**
+ * Reads API keys from the native secure store into the in-memory settings
+ * (and migrates legacy plain localStorage keys on first run). Call once at
+ * app start on Android; a no-op resolving current settings on web.
+ */
+export function hydrateSecureSettings(): Promise<LlmSettings> {
+  if (!isNativePlatform()) return Promise.resolve(loadSettings());
+  if (hydratePromise) return hydratePromise;
+  hydratePromise = (async () => {
+    const s = { ...loadSettings() };
+    for (const { field, storageKey } of SECRET_FIELDS) {
+      try {
+        const { value } = await VS25Native.getSecret({ key: storageKey });
+        if (value) {
+          s[field] = value;
+        } else if (s[field]) {
+          await VS25Native.setSecret({ key: storageKey, value: s[field] });
+        }
+      } catch { /* secure store unavailable — keep whatever we have */ }
+    }
+    memorySettings = s;
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ ...s, apiKey: '', customApiKey: '', geminiApiKey: '' }));
+    } catch { /* storage unavailable */ }
+    return { ...s };
+  })();
+  return hydratePromise;
+}
+
+// ---------------------------------------------------------------------------
+// TTS settings — voice/speed/pitch/timbre/deHiss, used by the player and
+// executor. Ranges match the native AudioDspProcessor clamps.
+// ---------------------------------------------------------------------------
+
+export type TtsVoiceId = 'irina' | 'ruslan';
+
+export interface TtsSettings {
+  voiceId: TtsVoiceId;
+  speed: number;
+  pitchSemitones: number;
+  timbre: number;
+  deHiss: boolean;
+}
+
+export const DEFAULT_TTS_SETTINGS: TtsSettings = {
+  voiceId: 'irina',
+  speed: 1.12,
+  pitchSemitones: 0,
+  timbre: 0,
+  deHiss: true,
+};
+
+const TTS_KEY = 'vs25.ttsSettings.v1';
+
+function clampNumber(v: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+export function normalizeTtsSettings(raw: unknown): TtsSettings {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<TtsSettings>;
+  return {
+    voiceId: r.voiceId === 'ruslan' ? 'ruslan' : 'irina',
+    speed: Math.round(clampNumber(r.speed, 0.8, 1.5, DEFAULT_TTS_SETTINGS.speed) * 100) / 100,
+    pitchSemitones: clampNumber(r.pitchSemitones, -4, 4, 0),
+    timbre: clampNumber(r.timbre, -5, 5, 0),
+    deHiss: r.deHiss !== false,
+  };
+}
+
+export function loadTtsSettings(): TtsSettings {
+  try {
+    const raw = localStorage.getItem(TTS_KEY);
+    return normalizeTtsSettings(raw ? JSON.parse(raw) : null);
+  } catch {
+    return { ...DEFAULT_TTS_SETTINGS };
+  }
+}
+
+export function saveTtsSettings(s: TtsSettings): TtsSettings {
+  const normalized = normalizeTtsSettings(s);
+  try {
+    localStorage.setItem(TTS_KEY, JSON.stringify(normalized));
+  } catch { /* storage unavailable */ }
+  return normalized;
+}
 
 export function hasKey(s: LlmSettings, p: LlmProvider = s.provider): boolean {
   if (p === 'gemini') return s.geminiApiKey.trim().length > 0;

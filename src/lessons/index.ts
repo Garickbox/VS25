@@ -1,4 +1,5 @@
-import showcase from './showcase.json';
+import { uberLesson } from './uberLesson';
+import { filmLesson } from './filmLesson';
 import type { Lesson } from '../engine/core/schema';
 import { listGenerated } from '../services/lessonGenerator';
 
@@ -13,17 +14,28 @@ export interface LessonEntry {
 }
 
 const asLesson = (x: unknown): Lesson => x as unknown as Lesson;
-const mainShowcase = asLesson(showcase);
+const mainLesson = asLesson(uberLesson);
+const film = asLesson(filmLesson);
 
+/** Встроенные уроки: убер-урок (весь движок) и фильм-урок (киносюжет с GLB-моделями из баз). */
 export const LESSON_REGISTRY: LessonEntry[] = [
   {
-    id: mainShowcase.id,
-    title: mainShowcase.title,
-    subject: mainShowcase.subject,
-    grade: mainShowcase.grade,
-    slidesCount: mainShowcase.slides.length,
+    id: mainLesson.id,
+    title: mainLesson.title,
+    subject: mainLesson.subject,
+    grade: mainLesson.grade,
+    slidesCount: mainLesson.slides.length,
     source: 'builtin',
-    json: showcase,
+    json: uberLesson,
+  },
+  {
+    id: film.id,
+    title: film.title,
+    subject: film.subject,
+    grade: film.grade,
+    slidesCount: film.slides.length,
+    source: 'builtin',
+    json: filmLesson,
   },
 ];
 

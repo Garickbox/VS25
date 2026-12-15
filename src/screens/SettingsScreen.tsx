@@ -1,14 +1,32 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   loadSettings, saveSettings, PROVIDERS, providerMeta,
   activeModel, withActiveModel, withActiveKey, activeKey, hasKey,
-  type LlmSettings, type LlmProvider,
+  hydrateSecureSettings, loadTtsSettings, saveTtsSettings,
+  type LlmSettings, type LlmProvider, type TtsSettings, type TtsVoiceId,
 } from '../services/settings';
 import { testLlm } from '../services/llmClient';
+import { ttsService } from '../services/ttsService';
 
 export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const [s, setS] = useState<LlmSettings>(() => loadSettings());
+  const [tts, setTts] = useState<TtsSettings>(() => loadTtsSettings());
   const [status, setStatus] = useState('');
+
+  // On Android keys live in the encrypted store — refresh once hydrated.
+  useEffect(() => {
+    let alive = true;
+    void hydrateSecureSettings().then(() => {
+      if (alive) setS(loadSettings());
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  function setVoice(voiceId: TtsVoiceId) {
+    setTts((prev) => ({ ...prev, voiceId }));
+  }
 
   function setProvider(p: LlmProvider) {
     setS((prev) => ({ ...prev, provider: p }));
@@ -68,8 +86,36 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
         <label style={lbl}>System prompt</label>
         <textarea value={s.systemPrompt} onChange={(e) => setS({ ...s, systemPrompt: e.target.value })} style={{ ...inp, minHeight: 80, resize: 'vertical' }} />
 
+        <h2 style={{ fontSize: 17, fontWeight: 800, margin: '22px 0 8px' }}>Озвучка (TTS)</h2>
+
+        <label style={lbl}>Голос</label>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: 6, marginBottom: 10 }}>
+          {([['irina', 'Ирина'], ['ruslan', 'Руслан']] as Array<[TtsVoiceId, string]>).map(([id, title]) => (
+            <button key={id} onClick={() => setVoice(id)} style={{
+              padding: '10px 6px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 700,
+              background: tts.voiceId === id ? 'rgba(34,211,238,.15)' : 'rgba(255,255,255,.04)',
+              border: `1px solid ${tts.voiceId === id ? '#22d3ee' : 'rgba(99,116,168,.3)'}`,
+              color: tts.voiceId === id ? '#22d3ee' : '#e2e8f0',
+            }}>{title}</button>
+          ))}
+        </div>
+
+        <label style={lbl}>Скорость речи ({tts.speed.toFixed(2)}×)</label>
+        <input type="range" min={0.8} max={1.5} step={0.01} value={tts.speed} onChange={(e) => setTts({ ...tts, speed: Number(e.target.value) })} style={{ width: '100%' }} />
+
+        <label style={lbl}>Высота голоса ({tts.pitchSemitones > 0 ? '+' : ''}{tts.pitchSemitones} полутона)</label>
+        <input type="range" min={-4} max={4} step={0.5} value={tts.pitchSemitones} onChange={(e) => setTts({ ...tts, pitchSemitones: Number(e.target.value) })} style={{ width: '100%' }} />
+
+        <label style={lbl}>Тембр ({tts.timbre < 0 ? 'теплее' : tts.timbre > 0 ? 'ярче' : 'нейтрально'})</label>
+        <input type="range" min={-5} max={5} step={0.5} value={tts.timbre} onChange={(e) => setTts({ ...tts, timbre: Number(e.target.value) })} style={{ width: '100%' }} />
+
+        <label style={{ ...lbl, display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+          <input type="checkbox" checked={tts.deHiss} onChange={(e) => setTts({ ...tts, deHiss: e.target.checked })} />
+          Убрать шипение (deHiss)
+        </label>
+
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-          <button onClick={() => { saveSettings(s); setStatus('Сохранено'); }} style={primary}>Сохранить</button>
+          <button onClick={() => { saveSettings(s); saveTtsSettings(tts); void ttsService.warmup(tts.voiceId, tts.deHiss); setStatus('Сохранено'); }} style={primary}>Сохранить</button>
           <button onClick={() => void test()} disabled={!hasKey(s)} style={ghost}>Проверить</button>
         </div>
         {status && <div style={{ marginTop: 12, fontSize: 12, color: status.startsWith('OK') ? '#34d399' : '#f87171', whiteSpace: 'pre-wrap' }}>{status}</div>}

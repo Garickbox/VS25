@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getAllLessons, type LessonEntry } from '../lessons';
 import { logout, type Profile } from '../services/profiles';
+import { unlockAudio } from '../engine/core/executor';
 
 interface Props {
   profile: Profile;
@@ -38,7 +39,7 @@ export function CatalogScreen({ profile, onRun, onGenerate, onProgress, onSettin
         )}
 
         {lessons.map((l) => (
-          <div key={l.id} onClick={() => onRun(l)} style={{ padding: 16, background: 'rgba(30,39,73,.6)', border: '1px solid rgba(99,116,168,.3)', borderRadius: 14, marginBottom: 10, cursor: 'pointer' }}>
+          <div key={l.id} onClick={() => { unlockAudio(); onRun(l); }} style={{ padding: 16, background: 'rgba(30,39,73,.6)', border: '1px solid rgba(99,116,168,.3)', borderRadius: 14, marginBottom: 10, cursor: 'pointer' }}>
             <div style={{ fontWeight: 700, fontSize: 15 }}>{l.title}</div>
             <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>{l.subject} · {l.grade} кл. · {l.slidesCount} слайдов · {l.source}</div>
           </div>

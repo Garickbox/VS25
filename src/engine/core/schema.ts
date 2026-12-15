@@ -7,6 +7,15 @@ const BaseAction = {
 
 const Vec3Schema = z.tuple([z.number(), z.number(), z.number()]);
 
+/** Sub-phrase sync marker: fire the action with `actionId` when speech
+ *  playback progress (0..1 of the phrase) reaches `at`. The target action
+ *  must be listed AFTER this speech action in the slide. */
+export const SpeechCueSchema = z.object({
+  at: z.number().min(0).max(1),
+  actionId: z.string(),
+});
+export type SpeechCue = z.infer<typeof SpeechCueSchema>;
+
 export const EaseSchema = z
   .enum(['linear', 'easeInOutCubic', 'easeOutCubic', 'easeInCubic'])
   .default('easeInOutCubic');
@@ -38,6 +47,7 @@ export const Scene3dObjectSchema = z.object({
     'dna',
     'prism',
     'group',
+    'gltf',
   ]),
   position: Vec3Schema.default([0, 0, 0]),
   rotation: Vec3Schema.default([0, 0, 0]),
@@ -78,6 +88,16 @@ export const Scene3dObjectSchema = z.object({
     .optional(),
   label: z.string().optional(),
   parentId: z.string().optional(),
+  url: z.string().optional(),
+  anim: z.enum(['auto', 'none']).default('auto'),
+}).superRefine((o, ctx) => {
+  if (o.kind === 'gltf') {
+    if (!o.url) {
+      ctx.addIssue({ code: 'custom', message: "kind 'gltf' requires url (local .glb bundled in public/models/, e.g. './models/astronaut.glb')", path: ['url'] });
+    } else if (/^(https?:)?\/\//.test(o.url) || !o.url.toLowerCase().endsWith('.glb')) {
+      ctx.addIssue({ code: 'custom', message: "gltf url must be a local bundled .glb path (no remote http(s) URLs)", path: ['url'] });
+    }
+  }
 });
 
 export type Scene3dObject = z.infer<typeof Scene3dObjectSchema>;
@@ -97,12 +117,13 @@ export const Scene3dSchema = z.object({
 export type Scene3dConfig = z.infer<typeof Scene3dSchema>;
 
 export const ActionSchema = z.discriminatedUnion('type', [
-  z.object({ ...BaseAction, type: z.literal('speech'), text: z.string(), blocking: z.boolean().default(true) }),
+  z.object({ ...BaseAction, type: z.literal('speech'), text: z.string(), cues: z.array(SpeechCueSchema).optional(), blocking: z.boolean().default(true) }),
   z.object({ ...BaseAction, type: z.literal('spotlight'), targetId: z.string(), radius: z.number().default(60) }),
-  z.object({ ...BaseAction, type: z.literal('laser'), x: z.number(), y: z.number() }),
+  z.object({ ...BaseAction, type: z.literal('laser'), x: z.number(), y: z.number(), anchorId: z.string().optional() }),
   z.object({ ...BaseAction, type: z.literal('highlight'), targetId: z.string(), color: z.string().default('#22d3ee') }),
   z.object({ ...BaseAction, type: z.literal('wb_draw'), path: z.string(), stroke: z.string().default('#22d3ee'), width: z.number().default(3), blocking: z.boolean().default(true) }),
   z.object({ ...BaseAction, type: z.literal('wb_text'), x: z.number(), y: z.number(), text: z.string(), size: z.number().default(16), color: z.string().default('#ffffff'), blocking: z.boolean().default(true) }),
+  z.object({ ...BaseAction, type: z.literal('wb_formula'), tex: z.string(), x: z.number().default(200), y: z.number().default(70), size: z.number().default(22), color: z.string().default('#ffffff'), align: z.enum(['center', 'left']).default('center'), blocking: z.boolean().default(true) }),
   z.object({ ...BaseAction, type: z.literal('wb_shape'), shape: z.enum(['circle', 'rect', 'line']), params: z.record(z.string(), z.number()), stroke: z.string().default('#22d3ee'), fill: z.string().default('none'), blocking: z.boolean().default(true) }),
   z.object({ ...BaseAction, type: z.literal('wb_clear') }),
   z.object({ ...BaseAction, type: z.literal('motion_projectile'), targetId: z.string(), angle: z.number(), speed: z.number(), g: z.number().default(9.81), startX: z.number(), startY: z.number(), scaleX: z.number().default(5), scaleY: z.number().default(5), durationMs: z.number(), blocking: z.boolean().default(true) }),
@@ -237,6 +258,7 @@ export const ACTION_TYPES = [
   'highlight',
   'wb_draw',
   'wb_text',
+  'wb_formula',
   'wb_shape',
   'wb_clear',
   'motion_projectile',

@@ -4,6 +4,7 @@ import type { LessonEntry } from './lessons';
 import { getCurrentProfile, type Profile } from './services/profiles';
 import { recordAttempt } from './services/progress';
 import { ttsService } from './services/ttsService';
+import { hydrateSecureSettings, loadTtsSettings } from './services/settings';
 import { logger } from './services/logger';
 import { ProfilesScreen } from './screens/ProfilesScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -23,7 +24,23 @@ export default function App() {
     recordAttempt({ profileId: profile.id, lessonId: running.id, slidesCompleted: c, totalSlides: t, completedAt: Date.now() });
   }, [profile, running]);
 
-  useEffect(() => { void ttsService.warmup('irina'); logger.info('App', 'mounted'); }, []);
+  useEffect(() => {
+    // Pull LLM keys out of the native encrypted store first (Android), then
+    // warm the configured voice so the first phrase has no synth cold start.
+    // Warm the TTS voice immediately in parallel with secure-settings hydration:
+    // model load + test phrase synthesis must not wait behind the settings store.
+    const initialTts = loadTtsSettings();
+    void ttsService.warmup(initialTts.voiceId, initialTts.deHiss);
+    void hydrateSecureSettings()
+      .catch(() => undefined)
+      .finally(() => {
+        const tts = loadTtsSettings();
+        if (tts.voiceId !== initialTts.voiceId || tts.deHiss !== initialTts.deHiss) {
+          void ttsService.warmup(tts.voiceId, tts.deHiss);
+        }
+      });
+    logger.info('App', 'mounted');
+  }, []);
 
   if (screen === 'profiles' || !profile) return <ProfilesScreen onEnter={(p) => { setProfile(p); setScreen('catalog'); }} />;
   if (screen === 'settings') return <SettingsScreen onBack={() => setScreen('catalog')} />;
