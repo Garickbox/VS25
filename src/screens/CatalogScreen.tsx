@@ -83,14 +83,14 @@ export function CatalogScreen({ profile, onRun, onGenerate, onProgress, onSettin
         {status && <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 10, background: 'rgba(34,211,238,.08)', border: '1px solid rgba(34,211,238,.25)', fontSize: 12, color: '#a5f3fc' }}>{status}</div>}
 
         {lessons.map((l) => {
-          const isVid = isVideoLesson(l.json);
+          const vid = isVideoLesson(l.json) ? l.json : null;
           return (
-            <div key={`${l.source}-${l.id}`} style={{ padding: 16, background: 'rgba(30,39,73,.6)', border: `1px solid ${isVid ? 'rgba(56,189,248,.45)' : 'rgba(99,116,168,.3)'}`, borderRadius: 14, marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+            <div key={`${l.source}-${l.id}`} style={{ padding: 16, background: 'rgba(30,39,73,.6)', border: `1px solid ${vid ? 'rgba(56,189,248,.45)' : 'rgba(99,116,168,.3)'}`, borderRadius: 14, marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
               <div onClick={() => { unlockAudio(); onRun(l); }} style={{ flex: 1, cursor: 'pointer', minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: 15 }}>{l.title}</div>
                 <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>
-                  {isVid ? `Видеоурок 3D · ${formatTimeMs(l.json.durationMs)} · ` : ''}
-                  {l.subject} · {l.grade} кл. · {isVid ? `${l.slidesCount} реплик` : `${l.slidesCount} сл.`} · единый JSON
+                  {vid ? `Видеоурок 3D · ${formatTimeMs(vid.durationMs)} · ` : ''}
+                  {l.subject} · {l.grade} кл. · {vid ? `${l.slidesCount} реплик` : `${l.slidesCount} сл.`} · единый JSON
                 </div>
               </div>
               {isTeacher && (
