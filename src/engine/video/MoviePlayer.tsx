@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Pause, Play, RotateCcw, RotateCw, Subtitles, Volume2, X } from 'lucide-react';
 import { ttsService } from '../../services/ttsService';
-import { loadTtsSettings, saveTtsSettings } from '../../services/settings';
+import { loadSystemVoicePref, loadTtsSettings, resolveVoiceForSpeaker, saveTtsSettings } from '../../services/settings';
 import type { VideoLesson } from './videoSchema';
 import {
   collectTimelineMarkers,
@@ -13,7 +13,9 @@ import {
   sliceCueAtTime,
 } from './videoClock';
 import { VideoStage3D } from './fx3d/VideoStage3D';
+import type { CameraHudState, CameraRigHandle } from './fx3d/cameraRig';
 import { SubtitleAndHud } from './overlays/SubtitleAndHud';
+import { CinemaHud } from './overlays/CinemaHud';
 import { BoardProblemOverlay } from './overlays/BoardProblemOverlay';
 import { NotebookDrawer } from './overlays/NotebookDrawer';
 import { CollisionLabOverlay, QuizPauseOverlay } from './overlays/InteractiveLabAndQuiz';
@@ -26,22 +28,25 @@ interface MoviePlayerProps {
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 
-/**
- * Непрерывный видеоурок VS25 (БЕЗ слайдов!):
- * - Живая перемотка по единому таймлайну (3D-шейдеры, частицы, векторы, доска и конспект — чистая функция от t).
- * - Синхронизированный звук при перемотке: при seek речь мгновенно стартует с ближайшей границы слова.
- */
 export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
   const [playing, setPlaying] = useState(false);
   const [timeMs, setTimeMs] = useState(0);
   const [speed, setSpeed] = useState(() => loadTtsSettings().speed || 1);
   const [showSubs, setShowSubs] = useState(true);
+  const [letterbox, setLetterbox] = useState(true);
   const [notebookOpen, setNotebookOpen] = useState(false);
   const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
   const [labOpen, setLabOpen] = useState(false);
   const [answeredQuizzes, setAnsweredQuizzes] = useState<Record<string, boolean>>({});
   const [visitedLabs, setVisitedLabs] = useState<Record<string, boolean>>({});
   const [activeWordIdx, setActiveWordIdx] = useState(0);
+  const [camHud, setCamHud] = useState<CameraHudState>({
+    shotLabel: 'ПЛАН 1 · ОБЩИЙ',
+    cameraMode: 'auto',
+    zoomPct: 100,
+    fxFlash: 0,
+    fxFlashColor: 'rgba(255,155,66,0.55)',
+  });
 
   const timeMsRef = useRef(0);
   const playingRef = useRef(false);
@@ -51,6 +56,7 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
   const genIdRef = useRef(1);
   const speedRef = useRef(speed);
   const lastCueIdxRef = useRef(-1);
+  const cameraHandleRef = useRef<CameraRigHandle | null>(null);
 
   useEffect(() => { speedRef.current = speed; }, [speed]);
   useEffect(() => { playingRef.current = playing; }, [playing]);
@@ -73,7 +79,6 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
     void ttsService.stop();
   }, []);
 
-  /** Запускает озвучку реплики точно с нужной секунды (граница слова). */
   const playFromTime = useCallback((startAtMs: number) => {
     const myGen = ++genIdRef.current;
     const { cue: c, index: idx } = findActiveCue(lesson, startAtMs);
@@ -85,13 +90,14 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
     const slice = sliceCueAtTime(c, startAtMs);
     setActiveWordIdx(slice.wordOffset);
     const ttsCfg = loadTtsSettings();
-    const cueDur = Math.max(1, c.endMs - c.startMs);
+    const sysPref = loadSystemVoicePref();
+    const voiceCfg = resolveVoiceForSpeaker(c.speaker, sysPref, ttsCfg, speedRef.current);
     const baseStartMs = startAtMs;
 
     void ttsService.speakAndAwait(
       slice.text,
-      c.speaker === 'student' ? 'ruslan' : ttsCfg.voiceId,
-      Math.max(0.8, Math.min(1.8, speedRef.current)),
+      voiceCfg.voiceId,
+      voiceCfg.speed,
       myGen,
       65000,
       undefined,
@@ -106,12 +112,15 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
           syncVisualRefs(targetMs);
         }
       },
-      { pitchSemitones: c.speaker === 'student' ? 1.5 : ttsCfg.pitchSemitones },
+      {
+        enginePackage: voiceCfg.enginePackage,
+        voiceName: voiceCfg.voiceName,
+        pitchSemitones: voiceCfg.pitchSemitones,
+      },
     ).then((res) => {
       if (genIdRef.current !== myGen || !playingRef.current || scrubbingRef.current) return;
       if (res.status === 'cancelled') return;
 
-      // Авто-пауза на квизе или лаборатории
       if (c.quiz && !answeredQuizzes[c.quiz.id]) {
         setPlaying(false);
         setActiveQuizId(c.quiz.id);
@@ -135,10 +144,8 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
         onFinish?.(Math.round((rightQ / totalQ) * 100), lesson.cues.length, lesson.cues.length);
       }
     });
-    void cueDur;
   }, [lesson, syncVisualRefs, answeredQuizzes, visitedLabs, onFinish]);
 
-  // Фоновый плавный тик 3D-таймлайна (если TTS молчит или не дал progress-событий)
   useEffect(() => {
     if (!playing || scrubbingRef.current) return;
     let last = performance.now();
@@ -210,15 +217,31 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#040714', color: '#f8fafc', overflow: 'hidden', userSelect: 'none' }}>
-      <VideoStage3D sceneId={cue.scene} phaseRef={phaseRef} variantRef={variantRef} />
+      <VideoStage3D
+        sceneId={cue.scene}
+        phaseRef={phaseRef}
+        variantRef={variantRef}
+        cameraHandleRef={cameraHandleRef}
+        onHudState={setCamHud}
+      />
 
-      {/* Верхняя панель фильма */}
-      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 25, padding: '10px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, background: 'linear-gradient(180deg, rgba(4,7,20,0.92), transparent)' }}>
+      <CinemaHud
+        hud={camHud}
+        letterbox={letterbox}
+        showSubtitles={showSubs}
+        onToggleLetterbox={() => setLetterbox((v) => !v)}
+        onZoomOut={() => cameraHandleRef.current?.zoomBy(1.28)}
+        onZoomIn={() => cameraHandleRef.current?.zoomBy(0.78)}
+        onResetCamera={() => cameraHandleRef.current?.reset()}
+        onToggleMode={(mode) => cameraHandleRef.current?.setMode(mode)}
+      />
+
+      <div style={{ position: 'absolute', top: letterbox ? 14 : 0, left: 0, right: 0, zIndex: 25, padding: '8px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, background: 'linear-gradient(180deg, rgba(4,7,20,0.9), transparent)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
           <button onClick={() => { stopSpeech(); onExit(); }} style={iconBtn} title="Выйти"><X size={16} /></button>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lesson.title}</div>
-            <div style={{ fontSize: 10, color: '#94a3b8' }}>{lesson.subject} · {lesson.grade} кл. · Видеоурок {formatTimeMs(lesson.durationMs)} · реплика {cueIndex + 1}/{lesson.cues.length}</div>
+            <div style={{ fontSize: 10, color: '#94a3b8' }}>{lesson.subject} · {lesson.grade} кл. · {formatTimeMs(lesson.durationMs)} · реплика {cueIndex + 1}/{lesson.cues.length}</div>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
@@ -230,10 +253,8 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
       {cue.boardProblem && <BoardProblemOverlay problem={cue.boardProblem} localProgress={localProg} />}
       <SubtitleAndHud cue={cue} activeWordIndex={activeWordIdx} chapterTitle={chapter.title} showSubtitles={showSubs} />
 
-      {/* Нижний контрол-бар видеоплеера с живой перемоткой */}
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 25, padding: '14px 16px 12px', background: 'linear-gradient(0deg, rgba(4,7,20,0.96) 65%, transparent)' }}>
-        <div style={{ position: 'relative', marginBottom: 8 }}>
-          {/* Маркеры глав, квизов, конспектов и лабораторий */}
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: letterbox ? 12 : 0, zIndex: 25, padding: '10px 16px 10px', background: 'linear-gradient(0deg, rgba(4,7,20,0.96) 65%, transparent)' }}>
+        <div style={{ position: 'relative', marginBottom: 6 }}>
           <div style={{ position: 'relative', height: 8, pointerEvents: 'none', marginBottom: -4 }}>
             {markers.map((m) => (
               <div
@@ -277,7 +298,7 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
             <button onClick={() => { setPlaying(false); stopSpeech(); setLabOpen(true); }} style={pillBtn(false)}>Лаба</button>
             <button onClick={cycleSpeed} style={pillBtn(false)}>{speed}×</button>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: '#94a3b8' }}>
-              <Volume2 size={14} /> TTS sync
+              <Volume2 size={14} /> 2 голоса
             </span>
           </div>
         </div>
@@ -313,5 +334,5 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
   );
 }
 
-const iconBtn: React.CSSProperties = { height: 34, width: 34, borderRadius: 10, background: 'rgba(15,23,42,0.82)', border: '1px solid rgba(148,163,184,0.3)', color: '#f8fafc', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' };
-const pillBtn = (active: boolean): React.CSSProperties => ({ height: 32, padding: '0 10px', borderRadius: 10, background: active ? 'rgba(56,189,248,0.22)' : 'rgba(15,23,42,0.82)', border: `1px solid ${active ? '#38bdf8' : 'rgba(148,163,184,0.3)'}`, color: active ? '#e0f2fe' : '#e2e8f0', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer', whiteSpace: 'nowrap' });
+const iconBtn: React.CSSProperties = { height: 34, width: 34, borderRadius: 10, background: 'rgba(15,23,42,0.85)', border: '1px solid rgba(148,163,184,0.3)', color: '#f8fafc', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' };
+const pillBtn = (active: boolean): React.CSSProperties => ({ height: 32, padding: '0 10px', borderRadius: 10, background: active ? 'rgba(56,189,248,0.22)' : 'rgba(15,23,42,0.85)', border: `1px solid ${active ? '#38bdf8' : 'rgba(148,163,184,0.3)'}`, color: active ? '#e0f2fe' : '#e2e8f0', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer', whiteSpace: 'nowrap' });

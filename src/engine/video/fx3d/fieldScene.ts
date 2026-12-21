@@ -1,116 +1,133 @@
 import * as THREE from 'three';
-import type { FxSceneHandle } from './rocketScene';
+import type { ShotSpec } from './cameraRig';
 
-/** 3D-поверхность импульса силы F(t) и светящаяся площадь J = ∫ F dt (чистая функция от времени). */
-export function createFieldScene(): FxSceneHandle {
+export function buildFieldScene(scene: THREE.Scene) {
   const group = new THREE.Group();
+  scene.background = new THREE.Color(0x040816);
+  scene.fog = new THREE.FogExp2(0x040816, 0.02);
 
-  const floor = new THREE.GridHelper(28, 28, 0x1e3a5f, 0x0f172a);
-  group.add(floor);
+  const hemi = new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 0.9);
+  const key = new THREE.DirectionalLight(0x38bdf8, 1.9);
+  key.position.set(10, 16, 10);
+  const rim = new THREE.DirectionalLight(0xa78bfa, 1.6);
+  rim.position.set(-10, 10, -10);
+  const coreLight = new THREE.PointLight(0x22d3ee, 14, 24, 1.5);
+  group.add(hemi, key, rim, coreLight);
 
-  const SEGS = 64;
-  const geo = new THREE.PlaneGeometry(18, 6, SEGS, 12);
-  geo.rotateX(-Math.PI / 2);
-  const surfMat = new THREE.MeshStandardMaterial({
-    color: 0x0ea5e9, emissive: 0x0369a1, emissiveIntensity: 0.45,
-    roughness: 0.25, metalness: 0.3, transparent: true, opacity: 0.82, side: THREE.DoubleSide,
+  const grid = new THREE.GridHelper(36, 36, 0x1e3a5f, 0x0d1b34);
+  group.add(grid);
+
+  const ribbonGeo = new THREE.PlaneGeometry(16, 4.4, 72, 16);
+  ribbonGeo.rotateX(-Math.PI / 2);
+  const ribbonMat = new THREE.MeshStandardMaterial({
+    color: 0x0ea5e9,
+    emissive: 0x0891b2,
+    emissiveIntensity: 0.72,
+    wireframe: false,
+    transparent: true,
+    opacity: 0.65,
+    side: THREE.DoubleSide,
+    roughness: 0.25,
+    metalness: 0.4,
   });
-  const surface = new THREE.Mesh(geo, surfMat);
-  group.add(surface);
+  const ribbon = new THREE.Mesh(ribbonGeo, ribbonMat);
+  const wireMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, wireframe: true, transparent: true, opacity: 0.28 });
+  const wire = new THREE.Mesh(ribbonGeo, wireMat);
+  wire.position.y = 0.04;
+  group.add(ribbon, wire);
 
-  // Огибающая кривая импульса силы
-  const linePos = new Float32Array((SEGS + 1) * 3);
-  const lineGeo = new THREE.BufferGeometry();
-  lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
-  const curveLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0x7dd3fc }));
-  group.add(curveLine);
+  // Световой сканер импульса силы
+  const scanMat = new THREE.MeshBasicMaterial({ color: 0xa78bfa, transparent: true, opacity: 0.4, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+  const scanPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 6.2), scanMat);
+  scanPlane.position.y = 2.8;
+  group.add(scanPlane);
 
-  // Световой сканер текущего времени t на графике
-  const scanner = new THREE.Mesh(
-    new THREE.BoxGeometry(0.1, 6.2, 6.4),
-    new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.38 }),
-  );
-  scanner.position.y = 3.1;
-  group.add(scanner);
+  const vectorArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0.2, 0), 3, 0xfbbf24, 0.62, 0.42);
+  group.add(vectorArrow);
 
-  // Силовые векторы вдоль оси
-  const arrows: THREE.ArrowHelper[] = [];
-  for (let i = 0; i < 9; i++) {
-    const ar = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-8 + i * 2, 0, 0), 1.5, 0x38bdf8, 0.35, 0.24);
-    group.add(ar);
-    arrows.push(ar);
+  const pCount = 240;
+  const pArr = new Float32Array(pCount * 3);
+  for (let i = 0; i < pCount; i++) {
+    const a = (i * 2.399) % (Math.PI * 2);
+    const r = 4.2 + (i % 12) * 0.75;
+    pArr[i * 3] = Math.cos(a) * r;
+    pArr[i * 3 + 1] = 0.8 + ((i * 19) % 100) / 18;
+    pArr[i * 3 + 2] = Math.sin(a) * r;
   }
-
-  // Орбитальные частицы энергии
-  const PC = 120;
-  const pPos = new Float32Array(PC * 3);
   const pGeo = new THREE.BufferGeometry();
-  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-  const pMat = new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.16, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false });
-  group.add(new THREE.Points(pGeo, pMat));
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
+  const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.16, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
+  group.add(pts);
 
-  const forceAt = (xNorm: number, sharp: boolean): number => {
-    const sigma = sharp ? 0.11 : 0.24;
-    const peak = sharp ? 5.6 : 2.55;
-    return Math.exp(-Math.pow((xNorm - 0.5) / sigma, 2)) * peak;
-  };
+  scene.add(group);
 
-  const update = (phase: number, timeSec: number, variant: string, camera: THREE.PerspectiveCamera, orbitYaw: number, orbitPitch: number) => {
-    const p = Math.max(0, Math.min(1, phase));
-    const sharp = variant === 'sharp';
+  const shotPos = new THREE.Vector3();
+  const shotTarget = new THREE.Vector3();
 
-    const attr = geo.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < attr.count; i++) {
-      const x = attr.getX(i);
-      const z = attr.getZ(i);
-      const xNorm = (x + 9) / 18;
-      const mask = xNorm <= p + 0.01 ? 1.0 : 0.18;
-      const env = Math.cos((z / 3.4) * Math.PI * 0.45);
-      const h = forceAt(xNorm, sharp) * mask * Math.max(0.15, env) + Math.sin(timeSec * 3.0 + x * 0.9) * 0.06;
-      attr.setY(i, Math.max(0.03, h));
+  const update = (phase: number, variant: string): ShotSpec => {
+    const t = Math.max(0, Math.min(1, phase));
+    const peakWidth = variant === 'soft' ? 4.4 : variant === 'sharp' ? 1.5 : 2.6;
+    const peakHeight = variant === 'soft' ? 2.6 : variant === 'sharp' ? 5.6 : 4.2;
+
+    const posAttr = ribbonGeo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < posAttr.count; i++) {
+      const x = posAttr.getX(i);
+      const z = posAttr.getZ(i);
+      const gauss = Math.exp(-((x - (t - 0.5) * 4.2) ** 2) / (peakWidth * peakWidth));
+      const wave = 0.24 * Math.sin(z * 1.9 + t * 14.0);
+      posAttr.setY(i, 0.2 + gauss * peakHeight * Math.cos(z * 0.45) + wave * gauss);
     }
-    attr.needsUpdate = true;
-    geo.computeVertexNormals();
+    posAttr.needsUpdate = true;
+    ribbonGeo.computeVertexNormals();
 
-    const lAttr = lineGeo.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i <= SEGS; i++) {
-      const xn = i / SEGS;
-      lAttr.setXYZ(i, xn * 18 - 9, forceAt(xn, sharp) + 0.08, 0);
+    const scanX = -6.8 + t * 13.6;
+    scanPlane.position.x = scanX;
+    const fVal = 0.3 + Math.exp(-((scanX - (t - 0.5) * 4.2) ** 2) / (peakWidth * peakWidth)) * peakHeight;
+    vectorArrow.position.set(scanX, 0.15, 0);
+    vectorArrow.setLength(Math.max(0.7, fVal), 0.55, 0.38);
+    coreLight.position.set(scanX, fVal + 0.6, 0);
+    pts.rotation.y = t * 1.1;
+
+    let label = 'ПЛАН 1 · ПАНОРАМА F(t)';
+    let fov = 48;
+    if (t < 0.38) {
+      const p = t / 0.38;
+      shotPos.set(-11 + p * 8, 6.2 + p * 1.2, 14.5 - p * 3);
+      shotTarget.set(0, 1.8, 0);
+    } else if (t < 0.72) {
+      const p = (t - 0.38) / 0.34;
+      label = 'ПЛАН 2 · ПРОЛЁТ НАД ПИКОМ';
+      shotPos.set(scanX * 0.75 + 2, 4.4 + Math.sin(p * Math.PI) * 2.2, 9.2);
+      shotTarget.set(scanX * 0.6, fVal * 0.55, 0);
+      fov = 52;
+    } else {
+      const p = (t - 0.72) / 0.28;
+      label = 'ПЛАН 3 · ОРБИТА ПОЛЯ';
+      const a = 0.35 + p * 1.4;
+      shotPos.set(Math.sin(a) * 15, 8.2, Math.cos(a) * 15);
+      shotTarget.set(0, 1.6, 0);
     }
-    lAttr.needsUpdate = true;
 
-    scanner.position.x = p * 18 - 9;
-
-    arrows.forEach((ar, idx) => {
-      const xn = (idx + 0.5) / arrows.length;
-      const f = forceAt(xn, sharp);
-      ar.setLength(Math.max(0.35, f), 0.35, 0.2);
-      ar.setColor(xn <= p ? 0xfbbf24 : 0x38bdf8);
-    });
-
-    const pAttr = pGeo.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < PC; i++) {
-      const a = (i / PC) * Math.PI * 2 + timeSec * 0.5;
-      const r = 4.5 + (i % 6) * 1.1;
-      const xn = 0.5 + Math.cos(a) * 0.35;
-      pAttr.setXYZ(i, Math.cos(a) * r * 1.35, forceAt(xn, sharp) * 0.7 + 0.8 + Math.sin(a * 3 + timeSec) * 0.4, Math.sin(a) * r * 0.55);
-    }
-    pAttr.needsUpdate = true;
-
-    const yaw = -0.25 + p * 0.75 + orbitYaw;
-    const pitch = Math.max(0.15, Math.min(0.95, 0.48 + orbitPitch));
-    const dist = 16.5;
-    camera.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist + 1.4, Math.cos(yaw) * Math.cos(pitch) * dist);
-    camera.lookAt(0, 1.9, 0);
+    return {
+      pos: shotPos.clone(),
+      target: shotTarget.clone(),
+      fov,
+      label,
+      shake: 0,
+      flash: variant === 'sharp' ? Math.max(0, 1 - Math.abs(t - 0.5) * 14) * 0.32 : 0,
+      flashColor: 'rgba(167,139,250,0.48)',
+    };
   };
 
   const dispose = () => {
-    group.traverse((obj) => {
-      if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
-      const mat = (obj as THREE.Mesh).material;
+    group.traverse((o) => {
+      if ((o as THREE.Mesh).geometry) (o as THREE.Mesh).geometry.dispose();
+      const mat = (o as THREE.Mesh).material;
       if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
-      else if (mat) mat.dispose();
+      else mat?.dispose();
     });
+    scene.remove(group);
   };
+
   return { group, update, dispose };
 }

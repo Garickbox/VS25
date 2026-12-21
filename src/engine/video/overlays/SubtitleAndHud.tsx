@@ -21,19 +21,27 @@ export function SubtitleAndHud({ cue, activeWordIndex, chapterTitle, showSubtitl
 
   return (
     <>
-      {/* Верхняя строка главы + живая телеметрия */}
-      <div style={{ position: 'absolute', top: 62, left: 16, right: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, pointerEvents: 'none', flexWrap: 'wrap' }}>
-        <div style={{ background: 'rgba(4, 7, 20, 0.72)', border: '1px solid rgba(56, 189, 248, 0.25)', backdropFilter: 'blur(8px)', borderRadius: 10, padding: '6px 12px' }}>
-          <div style={{ fontSize: 10, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#7dd3fc' }}>Глава</div>
-          <div style={{ fontSize: 13, fontWeight: 700, color: '#f8fafc' }}>{chapterTitle}</div>
+      <div style={{ position: 'absolute', top: 60, left: 14, right: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, pointerEvents: 'none', flexWrap: 'wrap', zIndex: 18 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 'min(360px, 68vw)' }}>
+          <div style={{ background: 'rgba(4, 7, 20, 0.84)', border: '1px solid rgba(56, 189, 248, 0.28)', borderRadius: 10, padding: '5px 11px' }}>
+            <div style={{ fontSize: 9, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#7dd3fc' }}>Глава</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#f8fafc' }}>{chapterTitle}</div>
+          </div>
+          {cue.formula && !cue.boardProblem && (
+            <div style={{ background: 'rgba(5, 10, 28, 0.88)', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 12, padding: '8px 12px', boxShadow: '0 8px 24px rgba(0,0,0,0.42)' }}>
+              <div style={{ color: '#e0f2fe', fontSize: 16 }} dangerouslySetInnerHTML={{ __html: formulaHtml }} />
+              {cue.formula.caption && <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2, textAlign: 'center' }}>{cue.formula.caption}</div>}
+            </div>
+          )}
         </div>
+
         {cue.telemetry && cue.telemetry.length > 0 && (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             {cue.telemetry.map((t) => (
-              <div key={t.label} style={{ background: 'rgba(4, 7, 20, 0.76)', border: '1px solid rgba(148, 163, 184, 0.22)', backdropFilter: 'blur(8px)', borderRadius: 10, padding: '6px 10px', minWidth: 78 }}>
-                <div style={{ fontSize: 10, color: '#94a3b8' }}>{t.label}</div>
-                <div style={{ fontSize: 14, fontWeight: 800, color: '#e2e8f0', fontVariantNumeric: 'tabular-nums' }}>
-                  {t.value} <span style={{ fontSize: 10, fontWeight: 500, color: '#7dd3fc' }}>{t.unit ?? ''}</span>
+              <div key={t.label} style={{ background: 'rgba(4, 7, 20, 0.84)', border: '1px solid rgba(148, 163, 184, 0.24)', borderRadius: 10, padding: '5px 9px', minWidth: 70 }}>
+                <div style={{ fontSize: 9, color: '#94a3b8' }}>{t.label}</div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#e2e8f0', fontVariantNumeric: 'tabular-nums' }}>
+                  {t.value} <span style={{ fontSize: 9, fontWeight: 500, color: '#7dd3fc' }}>{t.unit ?? ''}</span>
                 </div>
               </div>
             ))}
@@ -41,33 +49,17 @@ export function SubtitleAndHud({ cue, activeWordIndex, chapterTitle, showSubtitl
         )}
       </div>
 
-      {/* Плавающая формула KaTeX (если нет разбора задачи на доске) */}
-      {cue.formula && !cue.boardProblem && (
-        <div style={{
-          position: 'absolute', right: 18, bottom: showSubtitles ? 172 : 98, maxWidth: 'min(420px, 88vw)',
-          background: 'rgba(5, 10, 28, 0.84)', border: '1px solid rgba(56, 189, 248, 0.35)',
-          backdropFilter: 'blur(12px)', borderRadius: 14, padding: '10px 16px', pointerEvents: 'none',
-          boxShadow: '0 10px 30px rgba(0,0,0,0.45)',
-        }}>
-          <div style={{ color: '#e0f2fe', fontSize: 18 }} dangerouslySetInnerHTML={{ __html: formulaHtml }} />
-          {cue.formula.caption && <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 4, textAlign: 'center' }}>{cue.formula.caption}</div>}
-        </div>
-      )}
-
-      {/* Живые субтитры с подсветкой произносимого слова */}
       {showSubtitles && (
-        <div style={{
-          position: 'absolute', left: 16, right: 16, bottom: 92, display: 'flex', justifyContent: 'center', pointerEvents: 'none',
-        }}>
+        <div style={{ position: 'absolute', left: 14, right: 14, bottom: 102, display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 18 }}>
           <div style={{
-            maxWidth: 860, width: '100%', background: 'rgba(4, 7, 20, 0.82)',
-            border: `1px solid ${isStudent ? 'rgba(251, 191, 36, 0.4)' : 'rgba(148, 163, 184, 0.22)'}`,
-            backdropFilter: 'blur(10px)', borderRadius: 12, padding: '10px 16px',
+            maxWidth: 880, width: '100%', background: 'rgba(4, 7, 20, 0.86)',
+            border: `1px solid ${isStudent ? 'rgba(167, 139, 250, 0.5)' : 'rgba(56, 189, 248, 0.3)'}`,
+            borderRadius: 12, padding: '8px 14px',
           }}>
-            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: isStudent ? '#fbbf24' : '#38bdf8', marginBottom: 4 }}>
+            <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: isStudent ? '#c4b5fd' : '#38bdf8', marginBottom: 3 }}>
               {isStudent ? 'Ученик (вопрос из класса)' : 'Учитель'}
             </div>
-            <div style={{ fontSize: 14, lineHeight: 1.48, color: '#cbd5e1', maxHeight: 72, overflow: 'hidden' }}>
+            <div style={{ fontSize: 13, lineHeight: 1.44, color: '#cbd5e1', maxHeight: 62, overflow: 'hidden' }}>
               {words.slice(Math.max(0, activeWordIndex - 14), Math.max(28, activeWordIndex + 16)).map((w, idx) => {
                 const realIdx = Math.max(0, activeWordIndex - 14) + idx;
                 const active = realIdx === activeWordIndex;

@@ -9,7 +9,7 @@ import { ttsService } from './services/ttsService';
 import { hydrateSecureSettings, loadTtsSettings } from './services/settings';
 import { logger } from './services/logger';
 import { ProfilesScreen } from './screens/ProfilesScreen';
-import { SettingsScreen } from './screens/SettingsScreen';
+import { SettingsScreen, type SettingsTab } from './screens/SettingsScreen';
 import { GenerateScreen } from './screens/GenerateScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
 import { CatalogScreen } from './screens/CatalogScreen';
@@ -20,6 +20,7 @@ export default function App() {
   const [profile, setProfile] = useState<Profile | null>(() => getCurrentProfile());
   const [screen, setScreen] = useState<Screen>(() => (getCurrentProfile() ? 'catalog' : 'profiles'));
   const [running, setRunning] = useState<LessonEntry | null>(null);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('sound');
 
   const handleFinish = useCallback((c: number, t: number) => {
     if (!profile || !running) return;
@@ -40,7 +41,7 @@ export default function App() {
   }, []);
 
   if (screen === 'profiles' || !profile) return <ProfilesScreen onEnter={(p) => { setProfile(p); setScreen('catalog'); }} />;
-  if (screen === 'settings') return <SettingsScreen onBack={() => setScreen('catalog')} />;
+  if (screen === 'settings') return <SettingsScreen initialTab={settingsTab} onBack={() => setScreen('catalog')} />;
   if (screen === 'generate') return <GenerateScreen onBack={() => setScreen('catalog')} onGenerated={() => setScreen('catalog')} />;
   if (screen === 'progress') return <ProgressScreen profile={profile} onBack={() => setScreen('catalog')} />;
 
@@ -70,7 +71,7 @@ export default function App() {
       onRun={(l) => { setRunning(l); setScreen('player'); }}
       onGenerate={() => setGenerateOrCatalog(setScreen)}
       onProgress={() => setScreen('progress')}
-      onSettings={() => setScreen('settings')}
+      onSettings={(tab) => { setSettingsTab(tab ?? 'sound'); setScreen('settings'); }}
       onLogout={() => { setProfile(null); setScreen('profiles'); }}
     />
   );

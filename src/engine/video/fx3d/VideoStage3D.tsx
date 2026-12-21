@@ -1,128 +1,181 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Fx3dSceneId } from '../videoSchema';
-import { createRocketScene, type FxSceneHandle } from './rocketScene';
-import { createCollisionScene } from './collisionScene';
-import { createFieldScene } from './fieldScene';
+import { attachCameraRig, type CameraHudState, type CameraRigHandle } from './cameraRig';
+import { buildRocketScene } from './rocketScene';
+import { buildCollisionScene } from './collisionScene';
+import { buildFieldScene } from './fieldScene';
 
 interface VideoStage3DProps {
   sceneId: Fx3dSceneId;
   phaseRef: React.MutableRefObject<number>;
   variantRef: React.MutableRefObject<string>;
+  cameraHandleRef?: React.MutableRefObject<CameraRigHandle | null>;
+  onHudState?: (state: CameraHudState) => void;
 }
 
-/**
- * Полноэкранная WebGL-сцена с кастомными GLSL-шейдерами и частицами.
- * Читает phaseRef напрямую на 60 fps (ноль лишних React-перерисовок во время перемотки).
- */
-export function VideoStage3D({ sceneId, phaseRef, variantRef }: VideoStage3DProps) {
+function detectSoftwareGl(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2') || c.getContext('webgl');
+    if (!gl) return true;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+    const gpu = String(gl.getParameter(param));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+  } catch {
+    return true;
+  }
+}
+
+export function VideoStage3D({ sceneId, phaseRef, variantRef, cameraHandleRef, onHudState }: VideoStage3DProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const sceneIdRef = useRef<Fx3dSceneId>(sceneId);
-  const orbitRef = useRef({ yaw: 0, pitch: 0, dragging: false, lastX: 0, lastY: 0 });
-
-  useEffect(() => {
-    sceneIdRef.current = sceneId;
-  }, [sceneId]);
+  const onHudRef = useRef(onHudState);
+  sceneIdRef.current = sceneId;
+  onHudRef.current = onHudState;
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    const isSoftwareGl = detectSoftwareGl();
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: !isSoftwareGl, powerPreference: 'high-performance' });
+    } catch {
+      return;
+    }
+
+    const w = Math.max(1, host.clientWidth || window.innerWidth);
+    const h = Math.max(1, host.clientHeight || window.innerHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.14;
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h);
+    host.innerHTML = '';
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x040714);
-    scene.fog = new THREE.FogExp2(0x040714, 0.022);
+    const camera = new THREE.PerspectiveCamera(48, w / h, 0.25, 220);
 
-    const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 140);
+    // Студийное окружение для отражений металла ракеты и тележек
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    pmrem.dispose();
 
-    // Студийно-космический свет
-    scene.add(new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 0.95));
-    const key = new THREE.DirectionalLight(0xfff7ed, 2.1);
-    key.position.set(12, 18, 10);
-    scene.add(key);
-    const rim = new THREE.DirectionalLight(0x38bdf8, 1.1);
-    rim.position.set(-14, 9, -12);
-    scene.add(rim);
+    // Реальный кино-блум (UnrealBloomPass в полразрешения — быстро на Android GPU!)
+    const composer = !isSoftwareGl ? new EffectComposer(renderer) : null;
+    let bloomPass: UnrealBloomPass | null = null;
+    if (composer) {
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(Math.max(1, w / 2), Math.max(1, h / 2)), 0.58, 0.5, 0.72);
+      composer.addPass(bloomPass);
+    }
 
-    const handles: Record<Fx3dSceneId, FxSceneHandle> = {
-      collision: createCollisionScene(),
-      field: createFieldScene(),
-      rocket: createRocketScene(),
-    };
-    Object.values(handles).forEach((h) => {
-      h.group.visible = false;
-      scene.add(h.group);
-    });
+    const rig = attachCameraRig(renderer.domElement);
+    if (cameraHandleRef) cameraHandleRef.current = rig.handle;
+
+    let activeId: Fx3dSceneId = sceneIdRef.current;
+    const mountScene = (id: Fx3dSceneId) =>
+      id === 'rocket' ? buildRocketScene(scene) : id === 'collision' ? buildCollisionScene(scene) : buildFieldScene(scene);
+    let current = mountScene(activeId);
 
     const resize = () => {
-      const w = host.clientWidth || window.innerWidth;
-      const h = host.clientHeight || window.innerHeight;
-      camera.aspect = w / Math.max(1, h);
+      const nw = Math.max(1, host.clientWidth || window.innerWidth);
+      const nh = Math.max(1, host.clientHeight || window.innerHeight);
+      camera.aspect = nw / nh;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h, false);
-      renderer.domElement.style.width = '100%';
-      renderer.domElement.style.height = '100%';
+      renderer.setSize(nw, nh);
+      composer?.setSize(nw, nh);
+      bloomPass?.resolution.set(Math.max(1, nw / 2), Math.max(1, nh / 2));
     };
-    resize();
     const ro = new ResizeObserver(resize);
     ro.observe(host);
 
-    const onDown = (e: PointerEvent) => {
-      orbitRef.current.dragging = true;
-      orbitRef.current.lastX = e.clientX;
-      orbitRef.current.lastY = e.clientY;
-    };
-    const onMove = (e: PointerEvent) => {
-      if (!orbitRef.current.dragging) return;
-      orbitRef.current.yaw -= (e.clientX - orbitRef.current.lastX) * 0.006;
-      orbitRef.current.pitch += (e.clientY - orbitRef.current.lastY) * 0.005;
-      orbitRef.current.lastX = e.clientX;
-      orbitRef.current.lastY = e.clientY;
-    };
-    const onUp = () => { orbitRef.current.dragging = false; };
-    const dom = renderer.domElement;
-    dom.addEventListener('pointerdown', onDown);
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-
     let raf = 0;
-    const t0 = performance.now();
-    const loop = () => {
-      raf = requestAnimationFrame(loop);
-      const activeId = sceneIdRef.current;
-      const tSec = (performance.now() - t0) / 1000;
-      (Object.keys(handles) as Fx3dSceneId[]).forEach((k) => {
-        handles[k].group.visible = k === activeId;
-      });
-      handles[activeId].update(
-        phaseRef.current,
-        tSec,
-        variantRef.current,
-        camera,
-        orbitRef.current.yaw,
-        orbitRef.current.pitch,
-      );
-      renderer.render(scene, camera);
+    let lastTime = performance.now();
+    let lastHudPush = 0;
+    let alive = true;
+
+    const afterDraw = (cb: () => void) => {
+      try {
+        const gl = renderer.getContext() as WebGL2RenderingContext;
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        const poll = () => {
+          if (!alive) return;
+          const st = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+          if (st === gl.UNSIGNALED) raf = window.setTimeout(poll, 6);
+          else {
+            if (sync) gl.deleteSync(sync);
+            raf = window.setTimeout(cb, 80);
+          }
+        };
+        raf = window.setTimeout(poll, 6);
+      } catch {
+        raf = window.setTimeout(cb, 80);
+      }
     };
-    loop();
+
+    const tick = () => {
+      if (!alive) return;
+      const now = performance.now();
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+
+      if (sceneIdRef.current !== activeId) {
+        current.dispose();
+        activeId = sceneIdRef.current;
+        current = mountScene(activeId);
+      }
+
+      const shot = current.update(phaseRef.current, variantRef.current);
+      rig.applyShot(camera, shot, dt, phaseRef.current);
+      if (composer) composer.render();
+      else renderer.render(scene, camera);
+
+      if (now - lastHudPush > 90 && onHudRef.current) {
+        lastHudPush = now;
+        onHudRef.current({
+          shotLabel: rig.getMode() === 'free' ? 'СВОБОДНАЯ КАМЕРА' : shot.label,
+          cameraMode: rig.getMode(),
+          zoomPct: rig.getZoomPct(),
+          fxFlash: shot.flash,
+          fxFlashColor: shot.flashColor,
+        });
+      }
+
+      if (isSoftwareGl) afterDraw(tick);
+      else raf = requestAnimationFrame(tick);
+    };
+    tick();
 
     return () => {
+      alive = false;
       cancelAnimationFrame(raf);
+      window.clearTimeout(raf);
       ro.disconnect();
-      dom.removeEventListener('pointerdown', onDown);
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      Object.values(handles).forEach((h) => h.dispose());
+      rig.dispose();
+      if (cameraHandleRef) cameraHandleRef.current = null;
+      current.dispose();
+      envTex.dispose();
+      composer?.dispose();
       renderer.dispose();
-      if (dom.parentNode === host) host.removeChild(dom);
     };
-  }, [phaseRef, variantRef]);
+  }, [phaseRef, variantRef, cameraHandleRef]);
 
-  return <div ref={hostRef} style={{ position: 'absolute', inset: 0, cursor: 'grab', touchAction: 'none' }} />;
+  return (
+    <div
+      ref={hostRef}
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'hidden', zIndex: 0 }}
+    />
+  );
 }

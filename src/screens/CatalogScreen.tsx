@@ -17,7 +17,7 @@ interface Props {
   onRun: (l: LessonEntry) => void;
   onGenerate: () => void;
   onProgress: () => void;
-  onSettings: () => void;
+  onSettings: (tab?: 'sound' | 'ai') => void;
   onLogout: () => void;
 }
 
@@ -74,7 +74,8 @@ export function CatalogScreen({ profile, onRun, onGenerate, onProgress, onSettin
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
           {isTeacher && <button onClick={onGenerate} style={chip}>+ Создать урок</button>}
           <button onClick={onProgress} style={chip}>{isTeacher ? 'Журнал' : 'Мои оценки'}</button>
-          <button onClick={onSettings} style={chip}>ИИ и голос</button>
+          <button onClick={() => onSettings('sound')} style={chip}>Звук и речь</button>
+          <button onClick={() => onSettings('ai')} style={chip}>ИИ и доступ</button>
           <button onClick={() => void onPickFolder()} style={chipAlt}>Папка Download/vs25</button>
           <button onClick={() => fileRef.current?.click()} style={chipAlt}>Импорт .json/.zip</button>
           <input ref={fileRef} type="file" accept=".json,.zip" style={{ display: 'none' }} onChange={(e) => { void onImportFile(e.target.files?.[0]); e.target.value = ''; }} />

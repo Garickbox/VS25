@@ -4,7 +4,16 @@ import { preprocessForSpeech } from './speechPreprocessor';
 
 export type TtsVoiceId = 'irina' | 'ruslan';
 export type TtsOutcome = { status: 'ok' | 'error' | 'cancelled'; message?: string };
-export interface TtsVoiceOptions { pitchSemitones?: number; timbre?: number; deHiss?: boolean; }
+export interface TtsVoiceOptions {
+  pitchSemitones?: number;
+  timbre?: number;
+  deHiss?: boolean;
+  voiceName?: string;
+  enginePackage?: string;
+}
+
+const MALE_RE = /ruslan|pavel|dmitr|yuri|aleks|sergei|maxim|artem|igor|boris|male|муж/i;
+const FEMALE_RE = /irina|milena|svetlana|anna|elena|katya|natal|olga|tatiana|maria|female|жен/i;
 
 class TtsService {
   private ready = false;
@@ -26,24 +35,37 @@ class TtsService {
   async listVoices(enginePackage?: string): Promise<SystemTtsVoice[]> {
     if (!isNativePlatform()) {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
-      return window.speechSynthesis.getVoices()
+      let list = window.speechSynthesis.getVoices();
+      if (list.length === 0) {
+        list = await new Promise<SpeechSynthesisVoice[]>((resolve) => {
+          const timer = window.setTimeout(() => resolve(window.speechSynthesis.getVoices()), 450);
+          const onChange = () => {
+            window.clearTimeout(timer);
+            window.speechSynthesis.removeEventListener('voiceschanged', onChange);
+            resolve(window.speechSynthesis.getVoices());
+          };
+          window.speechSynthesis.addEventListener('voiceschanged', onChange);
+        });
+      }
+      return list
         .filter((v) => v.lang?.toLowerCase().startsWith('ru') || v.lang?.toLowerCase().startsWith('en'))
-        .map((v) => ({ name: v.name, locale: v.lang, quality: 300, isNetwork: !v.localService, enginePackage: 'web-speech' }));
+        .map((v) => ({ name: v.name, locale: v.lang, quality: v.localService ? 400 : 300, isNetwork: !v.localService, enginePackage: 'web-speech' }));
     }
     try { return (await VS25Native.listTtsVoices({ enginePackage })).voices; } catch { return []; }
   }
 
-  async warmup(voiceId: TtsVoiceId = 'irina', deHiss = false): Promise<void> {
+  async warmup(voiceId: TtsVoiceId = 'irina', deHiss = false, engineOverride?: string, voiceNameOverride?: string): Promise<void> {
     if (!isNativePlatform()) return;
     const pref = loadSystemVoicePref();
-    const effectiveVoice = pref.voiceName || voiceId;
-    const key = `${pref.enginePackage}|${effectiveVoice}`;
+    const effectiveEngine = engineOverride ?? pref.enginePackage;
+    const effectiveVoice = voiceNameOverride ?? pref.voiceName ?? voiceId;
+    const key = `${effectiveEngine}|${effectiveVoice}`;
     if (this.ready && this.warmingKey === key) return;
     if (this.warming && this.warmingKey === key) return this.warming;
     this.warmingKey = key;
     this.warming = (async () => {
       try {
-        await VS25Native.initTts({ voiceId: effectiveVoice, enginePackage: pref.enginePackage || undefined, deHiss });
+        await VS25Native.initTts({ voiceId: effectiveVoice, enginePackage: effectiveEngine || undefined, deHiss });
         await this.bindListener();
         this.ready = true;
       } catch (e) { console.warn('[TTS] warmup failed:', e); }
@@ -52,9 +74,7 @@ class TtsService {
     return this.warming;
   }
 
-  preloadNext(_text: string, _voiceId: TtsVoiceId = 'irina', _speed = 1.12, _opts: TtsVoiceOptions = {}): void {
-    // Системный Android TTS запускается мгновенно без тяжёлого PCM-кэша.
-  }
+  preloadNext(_text: string, _voiceId: TtsVoiceId = 'irina', _speed = 1.12, _opts: TtsVoiceOptions = {}): void {}
 
   async pausePlayback(): Promise<void> {
     if (this.paused) return;
@@ -88,11 +108,22 @@ class TtsService {
     if (!text) return { status: 'ok' };
     await this.stopChain;
     this.paused = false;
-    if (!isNativePlatform()) return this.webSpeak(text, speed, timeoutMs, onStart, onProgress);
-
     const pref = loadSystemVoicePref();
-    const effectiveVoice = pref.voiceName || voiceId;
-    await this.warmup(voiceId, false);
+    const isStudent = voiceId === 'ruslan';
+    const effectiveEngine = voiceOpts.enginePackage !== undefined
+      ? voiceOpts.enginePackage
+      : (isStudent && pref.dialogDualVoice && pref.studentEnginePackage ? pref.studentEnginePackage : pref.enginePackage);
+    const effectiveVoiceName = voiceOpts.voiceName !== undefined
+      ? voiceOpts.voiceName
+      : (isStudent && pref.dialogDualVoice ? pref.studentVoiceName : pref.voiceName);
+    const pitch = voiceOpts.pitchSemitones ?? 0;
+
+    if (!isNativePlatform()) {
+      return this.webSpeak(text, voiceId, effectiveVoiceName, speed, pitch, timeoutMs, onStart, onProgress);
+    }
+
+    const effectiveVoice = effectiveVoiceName || voiceId;
+    await this.warmup(voiceId, false, effectiveEngine, effectiveVoice);
     return new Promise<TtsOutcome>((resolve) => {
       const cleanup = () => {
         this.resolveMap.delete(genId);
@@ -107,9 +138,9 @@ class TtsService {
       VS25Native.speak({
         text,
         voiceId: effectiveVoice,
-        enginePackage: pref.enginePackage || undefined,
+        enginePackage: effectiveEngine || undefined,
         speed,
-        pitchSemitones: voiceOpts.pitchSemitones ?? 0,
+        pitchSemitones: pitch,
         timbre: voiceOpts.timbre ?? 0,
         deHiss: false,
         generationId: genId,
@@ -132,20 +163,27 @@ class TtsService {
 
   private async webSpeak(
     text: string,
+    voiceId: TtsVoiceId,
+    preferredName: string,
     speed: number,
+    pitchSemitones: number,
     timeoutMs: number,
     onStart?: (durationMs?: number) => void,
     onProgress?: (fraction: number) => void,
   ): Promise<TtsOutcome> {
     if (!('speechSynthesis' in window)) return { status: 'error', message: 'no speechSynthesis' };
     return new Promise<TtsOutcome>((resolve) => {
-      const pref = loadSystemVoicePref();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'ru-RU';
-      u.rate = speed;
+      u.rate = Math.max(0.65, Math.min(1.6, speed));
+      u.pitch = Math.max(0.5, Math.min(2.0, Math.pow(2, pitchSemitones / 12)));
       const voices = window.speechSynthesis.getVoices();
-      const match = (pref.voiceName && voices.find((v) => v.name === pref.voiceName))
-        || voices.find((v) => v.lang?.toLowerCase().startsWith('ru'));
+      const ru = voices.filter((v) => v.lang?.toLowerCase().startsWith('ru'));
+      const exact = preferredName ? voices.find((v) => v.name === preferredName) : undefined;
+      const auto = voiceId === 'ruslan'
+        ? ru.find((v) => MALE_RE.test(v.name)) || ru[1] || ru[0]
+        : ru.find((v) => FEMALE_RE.test(v.name)) || ru[0];
+      const match = exact || auto;
       if (match) u.voice = match;
       const estDur = Math.max(1800, Math.round(text.length * 76 * (1.12 / speed)));
       const startedAt = performance.now();

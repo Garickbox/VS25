@@ -181,20 +181,74 @@ export function saveTtsSettings(s: TtsSettings): TtsSettings {
   return normalized;
 }
 
-// Системный движок и голос Android (@Voice / RuVoice / RHVoice / Google Offline)
-export interface SystemVoicePref { enginePackage: string; voiceName: string; }
+// Системный движок и раздельные голоса диалога (учитель / ученик)
+export interface SystemVoicePref {
+  enginePackage: string;
+  voiceName: string;
+  teacherPitchSemitones: number;
+  studentEnginePackage: string;
+  studentVoiceName: string;
+  studentPitchSemitones: number;
+  studentSpeedMul: number;
+  dialogDualVoice: boolean;
+}
 const SYS_VOICE_KEY = 'vs25.systemVoice.v1';
+
+export const DEFAULT_SYSTEM_VOICE_PREF: SystemVoicePref = {
+  enginePackage: '',
+  voiceName: '',
+  teacherPitchSemitones: 0,
+  studentEnginePackage: '',
+  studentVoiceName: '',
+  studentPitchSemitones: -1.5,
+  studentSpeedMul: 1.04,
+  dialogDualVoice: true,
+};
 
 export function loadSystemVoicePref(): SystemVoicePref {
   try {
     const raw = localStorage.getItem(SYS_VOICE_KEY);
     const p = raw ? (JSON.parse(raw) as Partial<SystemVoicePref>) : {};
-    return { enginePackage: typeof p.enginePackage === 'string' ? p.enginePackage : '', voiceName: typeof p.voiceName === 'string' ? p.voiceName : '' };
-  } catch { return { enginePackage: '', voiceName: '' }; }
+    return {
+      enginePackage: typeof p.enginePackage === 'string' ? p.enginePackage : '',
+      voiceName: typeof p.voiceName === 'string' ? p.voiceName : '',
+      teacherPitchSemitones: clampNumber(p.teacherPitchSemitones, -4, 4, 0),
+      studentEnginePackage: typeof p.studentEnginePackage === 'string' ? p.studentEnginePackage : '',
+      studentVoiceName: typeof p.studentVoiceName === 'string' ? p.studentVoiceName : '',
+      studentPitchSemitones: clampNumber(p.studentPitchSemitones, -4, 4, -1.5),
+      studentSpeedMul: Math.round(clampNumber(p.studentSpeedMul, 0.85, 1.25, 1.04) * 100) / 100,
+      dialogDualVoice: p.dialogDualVoice !== false,
+    };
+  } catch { return { ...DEFAULT_SYSTEM_VOICE_PREF }; }
 }
 
 export function saveSystemVoicePref(pref: SystemVoicePref): void {
   try { localStorage.setItem(SYS_VOICE_KEY, JSON.stringify(pref)); } catch { /* ignore */ }
+}
+
+export function resolveVoiceForSpeaker(
+  speaker: 'teacher' | 'student',
+  pref: SystemVoicePref,
+  tts: TtsSettings,
+  baseSpeed?: number,
+): { voiceId: 'irina' | 'ruslan'; enginePackage: string; voiceName: string; pitchSemitones: number; speed: number } {
+  const spd = baseSpeed ?? tts.speed;
+  if (speaker === 'student' && pref.dialogDualVoice) {
+    return {
+      voiceId: 'ruslan',
+      enginePackage: pref.studentEnginePackage || pref.enginePackage || '',
+      voiceName: pref.studentVoiceName || '',
+      pitchSemitones: pref.studentPitchSemitones,
+      speed: Math.max(0.8, Math.min(1.5, spd * pref.studentSpeedMul)),
+    };
+  }
+  return {
+    voiceId: 'irina',
+    enginePackage: pref.enginePackage || '',
+    voiceName: pref.voiceName || '',
+    pitchSemitones: speaker === 'teacher' ? (pref.teacherPitchSemitones || tts.pitchSemitones) : tts.pitchSemitones,
+    speed: Math.max(0.8, Math.min(1.5, spd)),
+  };
 }
 
 export function hasKey(s: LlmSettings, p: LlmProvider = s.provider): boolean {
