@@ -1,55 +1,104 @@
-import { registerPlugin, Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
-export interface TtsEvent {
-  type: 'started' | 'completed' | 'cancelled' | 'error' | 'progress';
+export type TtsVoiceId = string;
+
+export interface SystemTtsEngine {
+  packageName: string;
+  label: string;
+  isDefault: boolean;
+}
+
+export interface SystemTtsVoice {
+  name: string;
+  locale: string;
+  quality: number;
+  isNetwork: boolean;
+  enginePackage: string;
+  label?: string;
+}
+
+export interface Vs25FolderEntry {
+  name: string;
+  relativePath: string;
+  uri: string;
+  size: number;
+  lastModified: number;
+}
+
+export interface Vs25FolderScan {
+  uri: string;
+  displayName: string;
+  files: Vs25FolderEntry[];
+}
+
+export interface TtsEventPayload {
+  type: 'started' | 'range' | 'completed' | 'cancelled' | 'error';
   generationId: number;
-  voiceId: string;
+  voiceId: TtsVoiceId;
   durationMs?: number;
-  /** Playback progress 0..1 — only on 'progress' events (native playback head). */
-  progress?: number;
   message?: string;
+  rangeStart?: number;
+  rangeEnd?: number;
 }
 
 export interface VS25NativePlugin {
-  initTts(options: { voiceId: string; deHiss?: boolean }): Promise<{ ready: boolean; voiceId: string }>;
+  listTtsEngines(): Promise<{ engines: SystemTtsEngine[] }>;
+  listTtsVoices(options?: { enginePackage?: string }): Promise<{ voices: SystemTtsVoice[] }>;
+  initTts(options: {
+    voiceId?: TtsVoiceId;
+    enginePackage?: string;
+    deHiss?: boolean;
+  }): Promise<{ ready: boolean; voiceId: TtsVoiceId }>;
   speak(options: {
     text: string;
-    voiceId: string;
+    voiceId?: TtsVoiceId;
+    enginePackage?: string;
     speed: number;
     pitchSemitones?: number;
     timbre?: number;
     deHiss?: boolean;
     generationId: number;
   }): Promise<{ queued: boolean; generationId: number }>;
-  preloadPhrase?(options: {
-    text: string;
-    voiceId: string;
-    speed?: number;
-    pitchSemitones?: number;
-    timbre?: number;
-    deHiss?: boolean;
-  }): Promise<void>;
   stopTts(): Promise<void>;
-  /** Pause the AudioTrack in place (no flush) so playback can resume mid-phrase. */
-  pauseTts(): Promise<void>;
-  /** Resume a track suspended by pauseTts, continuing from the same position. */
-  resumeTts(): Promise<void>;
-  log(options: { level: string; scope: string; message: string; detail?: string }): Promise<void>;
-  getLogs(options: { n: number }): Promise<{ lines: string[] }>;
-  startDebugServer(): Promise<{ ok: boolean }>;
-  stopDebugServer(): Promise<void>;
-  /** Store a secret (API key) in the encrypted native store. */
-  setSecret(options: { key: string; value: string }): Promise<void>;
-  /** Read a secret from the encrypted native store; empty string when absent. */
-  getSecret(options: { key: string }): Promise<{ value: string }>;
-  /** Write a backup JSON/text file to the public Downloads folder. */
+  pickVs25Folder(): Promise<Vs25FolderScan>;
+  scanVs25Folder(): Promise<Vs25FolderScan>;
+  readVs25Asset(options: { uri: string; base64?: boolean }): Promise<{ content: string }>;
+  saveVs25Package(options: {
+    fileName: string;
+    content: string;
+    mimeType?: string;
+  }): Promise<{ uri: string; path: string }>;
   saveBackupToDownloads(options: {
     fileName: string;
     content: string;
     mimeType?: string;
   }): Promise<{ uri: string; path: string }>;
-  addListener(eventName: 'ttsEvent', listener: (data: TtsEvent) => void): Promise<{ remove: () => void }>;
+  saveImageToGallery(options: {
+    fileName: string;
+    base64Png: string;
+  }): Promise<{ uri: string; path: string }>;
+  setSecret(options: { key: string; value: string }): Promise<void>;
+  getSecret(options: { key: string }): Promise<{ value: string | null }>;
+  removeSecret(options: { key: string }): Promise<void>;
+  writeLog(options: {
+    level: string;
+    scope: string;
+    message: string;
+    detail?: string;
+  }): Promise<void>;
+  addListener(
+    eventName: 'ttsEvent',
+    listenerFunc: (event: TtsEventPayload) => void
+  ): Promise<PluginListenerHandle>;
 }
 
-export const VS25Native = registerPlugin<VS25NativePlugin>('VS25Native');
-export const isNativePlatform = (): boolean => Capacitor.isNativePlatform();
+const VS25NativeBridge = registerPlugin<VS25NativePlugin>('VS25Native');
+
+export function isAndroidNative(): boolean {
+  return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+}
+
+export function getNativePlugin(): VS25NativePlugin | null {
+  if (!isAndroidNative()) return null;
+  return VS25NativeBridge;
+}

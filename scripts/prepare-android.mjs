@@ -15,8 +15,6 @@ if (!fs.existsSync(androidDir)) {
 }
 
 const pkgDir = path.join(androidDir, 'app/src/main/java/ru/vs25/school');
-fs.mkdirSync(path.join(androidDir, 'app/libs'), { recursive: true });
-fs.mkdirSync(path.join(androidDir, 'app/src/main/assets/tts'), { recursive: true });
 fs.mkdirSync(pkgDir, { recursive: true });
 
 // Replace Java MainActivity with our modular Kotlin plugin stack
@@ -29,7 +27,7 @@ for (const file of fs.readdirSync(nativeSrcDir)) {
 const javaMain = path.join(pkgDir, 'MainActivity.java');
 if (fs.existsSync(javaMain)) fs.unlinkSync(javaMain);
 
-// 1. Patch root android/build.gradle (Kotlin plugin + JitPack repo)
+// 1. Patch root android/build.gradle (Kotlin plugin)
 const rootGradlePath = path.join(androidDir, 'build.gradle');
 let rootGradle = fs.readFileSync(rootGradlePath, 'utf8');
 if (!rootGradle.includes('kotlin-gradle-plugin')) {
@@ -38,15 +36,9 @@ if (!rootGradle.includes('kotlin-gradle-plugin')) {
     "classpath 'com.android.tools.build:gradle:8.2.1'\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24'"
   );
 }
-if (!rootGradle.includes('https://jitpack.io')) {
-  rootGradle = rootGradle.replace(
-    'allprojects {\n    repositories {',
-    "allprojects {\n    repositories {\n        maven { url 'https://jitpack.io' }"
-  );
-}
 fs.writeFileSync(rootGradlePath, rootGradle);
 
-// 2. Patch android/app/build.gradle (kotlin-android, abiFilters, noCompress, signingConfig, Sherpa-ONNX deps)
+// 2. Patch android/app/build.gradle (kotlin-android, abiFilters, signingConfig, DocumentFile + Security Crypto)
 const appGradlePath = path.join(androidDir, 'app/build.gradle');
 let appGradle = fs.readFileSync(appGradlePath, 'utf8');
 
@@ -64,10 +56,10 @@ if (!appGradle.includes('abiFilters "arm64-v8a"')) {
   );
 }
 
-if (!appGradle.includes('androidResources {')) {
+if (!appGradle.includes('compileOptions {')) {
   appGradle = appGradle.replace(
     'buildTypes {',
-    `androidResources {\n        noCompress += ["onnx", "bin", "json", "txt"]\n    }\n    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }\n    kotlinOptions {\n        jvmTarget = '17'\n    }\n    signingConfigs {\n        release {\n            def ksPath = System.getenv("VS25_KEYSTORE_PATH")\n            if (ksPath) {\n                storeFile file(ksPath)\n                storePassword System.getenv("VS25_KEYSTORE_PASSWORD")\n                keyAlias System.getenv("VS25_KEY_ALIAS")\n                keyPassword System.getenv("VS25_KEY_PASSWORD")\n            }\n        }\n    }\n    buildTypes {`
+    `compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }\n    kotlinOptions {\n        jvmTarget = '17'\n    }\n    signingConfigs {\n        release {\n            def ksPath = System.getenv("VS25_KEYSTORE_PATH")\n            if (ksPath) {\n                storeFile file(ksPath)\n                storePassword System.getenv("VS25_KEYSTORE_PASSWORD")\n                keyAlias System.getenv("VS25_KEY_ALIAS")\n                keyPassword System.getenv("VS25_KEY_PASSWORD")\n            }\n        }\n    }\n    buildTypes {`
   );
 }
 
@@ -78,16 +70,16 @@ if (!appGradle.includes('signingConfig signingConfigs.release')) {
   );
 }
 
-if (!appGradle.includes('sherpa-onnx-static-link-onnxruntime-2.0.4.aar')) {
+if (!appGradle.includes('androidx.documentfile:documentfile')) {
   appGradle = appGradle.replace(
     'dependencies {',
-    `dependencies {\n    implementation files("libs/sherpa-onnx-static-link-onnxruntime-2.0.4.aar")\n    implementation "com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1"\n    implementation "androidx.security:security-crypto:1.1.0-alpha06"\n    implementation "org.nanohttpd:nanohttpd:2.3.1"`
+    `dependencies {\n    implementation "androidx.documentfile:documentfile:1.0.1"\n    implementation "androidx.security:security-crypto:1.1.0-alpha06"`
   );
 }
 
 fs.writeFileSync(appGradlePath, appGradle);
 
-// 3. Patch AndroidManifest.xml with INTERNET permission for GitHub sync
+// 3. Patch AndroidManifest.xml: INTERNET + <queries> TTS_SERVICE (обязательно для RuVoice/RHVoice/@Voice на Android 11+)
 const manifestPath = path.join(androidDir, 'app/src/main/AndroidManifest.xml');
 let manifest = fs.readFileSync(manifestPath, 'utf8');
 if (!manifest.includes('android.permission.INTERNET')) {
@@ -96,11 +88,13 @@ if (!manifest.includes('android.permission.INTERNET')) {
     '<uses-permission android:name="android.permission.INTERNET" />\n    <application'
   );
 }
+if (!manifest.includes('android.intent.action.TTS_SERVICE')) {
+  manifest = manifest.replace(
+    '<application',
+    `<queries>\n        <intent>\n            <action android:name="android.intent.action.TTS_SERVICE" />\n        </intent>\n    </queries>\n    <application`
+  );
+}
 fs.writeFileSync(manifestPath, manifest);
 
 run('npx cap sync android');
-const bundledScript = path.join(androidDir, 'app/src/main/assets/public/create_vs25.sh');
-if (fs.existsSync(bundledScript)) {
-  fs.unlinkSync(bundledScript);
-}
-console.log('VS25 Android project prepared cleanly.');
+console.log('VS25 Android project prepared cleanly (System TTS + SAF Download/vs25).');
