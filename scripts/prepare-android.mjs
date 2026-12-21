@@ -10,24 +10,21 @@ function run(cmd) {
   execSync(cmd, { cwd: rootDir, stdio: 'inherit' });
 }
 
-if (!fs.existsSync(androidDir)) {
-  run('npx cap add android');
-}
+if (!fs.existsSync(androidDir)) run('npx cap add android');
 
 const pkgDir = path.join(androidDir, 'app/src/main/java/ru/vs25/school');
 fs.mkdirSync(pkgDir, { recursive: true });
 
-// Replace Java MainActivity with our modular Kotlin plugin stack
 const nativeSrcDir = path.join(rootDir, 'android-native');
 for (const file of fs.readdirSync(nativeSrcDir)) {
-  if (file.endsWith('.kt')) {
-    fs.copyFileSync(path.join(nativeSrcDir, file), path.join(pkgDir, file));
-  }
+  if (file.endsWith('.kt')) fs.copyFileSync(path.join(nativeSrcDir, file), path.join(pkgDir, file));
 }
 const javaMain = path.join(pkgDir, 'MainActivity.java');
 if (fs.existsSync(javaMain)) fs.unlinkSync(javaMain);
+// Удаляем устаревший DSP-фильтр 5800 Hz (если остался от Sherpa-ONNX)
+const oldDsp = path.join(pkgDir, 'AudioDspProcessor.kt');
+if (fs.existsSync(oldDsp)) fs.unlinkSync(oldDsp);
 
-// 1. Patch root android/build.gradle (Kotlin plugin)
 const rootGradlePath = path.join(androidDir, 'build.gradle');
 let rootGradle = fs.readFileSync(rootGradlePath, 'utf8');
 if (!rootGradle.includes('kotlin-gradle-plugin')) {
@@ -38,55 +35,35 @@ if (!rootGradle.includes('kotlin-gradle-plugin')) {
 }
 fs.writeFileSync(rootGradlePath, rootGradle);
 
-// 2. Patch android/app/build.gradle (kotlin-android, abiFilters, signingConfig, DocumentFile + Security Crypto)
 const appGradlePath = path.join(androidDir, 'app/build.gradle');
 let appGradle = fs.readFileSync(appGradlePath, 'utf8');
-
 if (!appGradle.includes("apply plugin: 'kotlin-android'")) {
-  appGradle = appGradle.replace(
-    "apply plugin: 'com.android.application'",
-    "apply plugin: 'com.android.application'\napply plugin: 'kotlin-android'"
-  );
+  appGradle = appGradle.replace("apply plugin: 'com.android.application'", "apply plugin: 'com.android.application'\napply plugin: 'kotlin-android'");
 }
-
 if (!appGradle.includes('abiFilters "arm64-v8a"')) {
-  appGradle = appGradle.replace(
-    'versionName "1.0"',
-    `versionName "1.0"\n        ndk {\n            abiFilters "arm64-v8a"\n        }`
-  );
+  appGradle = appGradle.replace('versionName "1.0"', 'versionName "1.0"\n        ndk {\n            abiFilters "arm64-v8a"\n        }');
 }
-
 if (!appGradle.includes('compileOptions {')) {
   appGradle = appGradle.replace(
     'buildTypes {',
     `compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }\n    kotlinOptions {\n        jvmTarget = '17'\n    }\n    signingConfigs {\n        release {\n            def ksPath = System.getenv("VS25_KEYSTORE_PATH")\n            if (ksPath) {\n                storeFile file(ksPath)\n                storePassword System.getenv("VS25_KEYSTORE_PASSWORD")\n                keyAlias System.getenv("VS25_KEY_ALIAS")\n                keyPassword System.getenv("VS25_KEY_PASSWORD")\n            }\n        }\n    }\n    buildTypes {`
   );
 }
-
 if (!appGradle.includes('signingConfig signingConfigs.release')) {
-  appGradle = appGradle.replace(
-    'minifyEnabled false',
-    'minifyEnabled false\n            signingConfig signingConfigs.release'
-  );
+  appGradle = appGradle.replace('minifyEnabled false', 'minifyEnabled false\n            signingConfig signingConfigs.release');
 }
-
 if (!appGradle.includes('androidx.documentfile:documentfile')) {
   appGradle = appGradle.replace(
     'dependencies {',
-    `dependencies {\n    implementation "androidx.documentfile:documentfile:1.0.1"\n    implementation "androidx.security:security-crypto:1.1.0-alpha06"`
+    `dependencies {\n    implementation "androidx.documentfile:documentfile:1.0.1"\n    implementation "androidx.security:security-crypto:1.1.0-alpha06"\n    implementation "org.nanohttpd:nanohttpd:2.3.1"`
   );
 }
-
 fs.writeFileSync(appGradlePath, appGradle);
 
-// 3. Patch AndroidManifest.xml: INTERNET + <queries> TTS_SERVICE (обязательно для RuVoice/RHVoice/@Voice на Android 11+)
 const manifestPath = path.join(androidDir, 'app/src/main/AndroidManifest.xml');
 let manifest = fs.readFileSync(manifestPath, 'utf8');
 if (!manifest.includes('android.permission.INTERNET')) {
-  manifest = manifest.replace(
-    '<application',
-    '<uses-permission android:name="android.permission.INTERNET" />\n    <application'
-  );
+  manifest = manifest.replace('<application', '<uses-permission android:name="android.permission.INTERNET" />\n    <application');
 }
 if (!manifest.includes('android.intent.action.TTS_SERVICE')) {
   manifest = manifest.replace(
@@ -97,4 +74,4 @@ if (!manifest.includes('android.intent.action.TTS_SERVICE')) {
 fs.writeFileSync(manifestPath, manifest);
 
 run('npx cap sync android');
-console.log('VS25 Android project prepared cleanly (System TTS + SAF Download/vs25).');
+console.log('VS25 Android prepared (System TTS + SAF Download/vs25 + DebugHttpServer).');

@@ -1,74 +1,95 @@
 import { VS25Native, isNativePlatform } from './nativeBridge';
 
-export type LlmProvider = 'custom' | 'deepseek' | 'gemini';
+export type LlmProvider = 'custom' | 'deepseek' | 'kilo' | 'gemini';
 
 export interface LlmSettings {
   provider: LlmProvider;
   apiKey: string;
   customApiKey: string;
+  kiloApiKey: string;
   geminiApiKey: string;
   model: string;
   customBaseUrl: string;
   customModel: string;
+  kiloModel: string;
   geminiModel: string;
   temperature: number;
   maxTokens: number;
   systemPrompt: string;
+  pocketBaseUrl?: string;
 }
 
-export interface ProviderMeta { id: LlmProvider; title: string; badge: string; desc: string; keyUrl: string; keyHint: string; }
-export interface ModelMeta { id: string; tag: string; fitsFor: string; limits: string; recTemp: string; }
+export interface ProviderMeta {
+  id: LlmProvider;
+  title: string;
+  badge: string;
+  desc: string;
+  keyUrl: string;
+  keyHint: string;
+  baseUrl?: string;
+}
+
+export interface ModelMeta {
+  id: string;
+  tag: string;
+  fitsFor: string;
+  limits: string;
+  recTemp: string;
+}
 
 export const PROVIDERS: ProviderMeta[] = [
-  { id: 'custom', title: 'ProxyAPI / Свой', badge: '₽', desc: 'ProxyAPI (deepseek-v4.1-flash) в рублях или свой OpenAI-совместимый URL.', keyUrl: 'https://proxyapi.ru', keyHint: 'sk-...' },
-  { id: 'deepseek', title: 'DeepSeek', badge: 'API', desc: 'Официальный API DeepSeek с балансом в $.', keyUrl: 'https://platform.deepseek.com/api_keys', keyHint: 'sk-...' },
-  { id: 'gemini', title: 'Gemini', badge: 'AI Studio', desc: 'Google Gemini 4 (AI Studio, VPN).', keyUrl: 'https://aistudio.google.com/apikey', keyHint: 'AIza...' },
+  { id: 'custom', title: 'ProxyAPI / Свой', badge: '₽', desc: 'ProxyAPI в РФ или любой OpenAI-совместимый URL.', keyUrl: 'https://proxyapi.ru', keyHint: 'sk-...', baseUrl: 'https://api.proxyapi.ru/v1/chat/completions' },
+  { id: 'deepseek', title: 'DeepSeek', badge: 'API', desc: 'Прямой API DeepSeek (баланс + модели).', keyUrl: 'https://platform.deepseek.com/api_keys', keyHint: 'sk-...', baseUrl: 'https://api.deepseek.com/v1/chat/completions' },
+  { id: 'kilo', title: 'Kilo AI', badge: 'Free', desc: 'Шлюз Kilo AI (можно без ключа для :free моделей).', keyUrl: 'https://kilo.ai', keyHint: 'anonymous или ключ', baseUrl: 'https://api.kilo.ai/api/gateway/chat/completions' },
+  { id: 'gemini', title: 'Gemini', badge: 'VPN', desc: 'Google Gemini (AI Studio, нужен VPN в РФ).', keyUrl: 'https://aistudio.google.com/apikey', keyHint: 'AIza...' },
 ];
 
 export function modelsFor(p: LlmProvider): ModelMeta[] {
   if (p === 'custom') return [
-    { id: 'deepseek/deepseek-v4.1-flash-1017', tag: 'Осн.', fitsFor: 'Генерация уроков', limits: 'ProxyAPI', recTemp: '0.2' },
-    { id: 'deepseek/deepseek-chat', tag: 'Стандарт', fitsFor: 'Быстрые ответы', limits: 'ProxyAPI', recTemp: '0.2' },
-    { id: 'deepseek/deepseek-reasoner', tag: 'R1', fitsFor: 'Сложная архитектура', limits: 'ProxyAPI', recTemp: '0.2' },
-    { id: 'google/gemini-4-hydrogen', tag: 'Gemini 4', fitsFor: 'Длинные уроки', limits: 'ProxyAPI', recTemp: '1.0' },
+    { id: 'deepseek/deepseek-v4.1-flash-1017', tag: 'Осн.', fitsFor: 'Уроки ФГОС', limits: 'ProxyAPI', recTemp: '0.3' },
+    { id: 'deepseek/deepseek-chat', tag: 'Быстр.', fitsFor: 'План и правки', limits: 'ProxyAPI', recTemp: '0.3' },
+    { id: 'deepseek/deepseek-reasoner', tag: 'R1', fitsFor: 'Сложные задачи', limits: 'ProxyAPI', recTemp: '0.2' },
+  ];
+  if (p === 'kilo') return [
+    { id: 'deepseek/deepseek-chat-v3-0324:free', tag: 'Free', fitsFor: 'Бесплатный шлюз', limits: 'Kilo Free', recTemp: '0.3' },
+    { id: 'qwen/qwen-2.5-72b-instruct:free', tag: 'Free', fitsFor: 'Русский текст', limits: 'Kilo Free', recTemp: '0.3' },
+    { id: 'deepseek/deepseek-r1:free', tag: 'Free R1', fitsFor: 'Логика и задачи', limits: 'Kilo Free', recTemp: '0.2' },
   ];
   if (p === 'gemini') return [
-    { id: 'gemini-4-hydrogen', tag: 'Осн.', fitsFor: 'Код и 1M', limits: 'AI Studio', recTemp: '1.0' },
-    { id: 'gemini-4-neon', tag: 'Баланс', fitsFor: 'Сложный код', limits: 'AI Studio', recTemp: '1.0' },
-    { id: 'gemini-3.1-flash-lite', tag: 'Free', fitsFor: 'Лёгкие задачи', limits: 'AI Studio Free', recTemp: '0.5' },
+    { id: 'gemini-2.5-flash', tag: 'Осн.', fitsFor: 'Длинные уроки', limits: 'AI Studio', recTemp: '0.4' },
+    { id: 'gemini-2.5-pro', tag: 'Pro', fitsFor: 'Глубокий разбор', limits: 'AI Studio', recTemp: '0.4' },
   ];
   return [
-    { id: 'deepseek-flash', tag: 'Осн.', fitsFor: 'Генерация', limits: 'Pay-as-you-go', recTemp: '0.2' },
-    { id: 'deepseek-chat', tag: 'Стандарт', fitsFor: 'Без раздумий', limits: 'Pay-as-you-go', recTemp: '0.5' },
-    { id: 'deepseek-reasoner', tag: 'R1', fitsFor: 'Пошагово', limits: 'Pay-as-you-go', recTemp: '0.2' },
+    { id: 'deepseek-chat', tag: 'Осн.', fitsFor: 'Генерация уроков', limits: 'Pay-as-you-go', recTemp: '0.3' },
+    { id: 'deepseek-reasoner', tag: 'R1', fitsFor: 'Сложные задачи', limits: 'Pay-as-you-go', recTemp: '0.2' },
   ];
 }
 
 export const DEFAULT_SETTINGS: LlmSettings = {
-  provider: 'custom', apiKey: '', customApiKey: '', geminiApiKey: '',
-  model: 'deepseek-flash',
+  provider: 'custom',
+  apiKey: '',
+  customApiKey: '',
+  kiloApiKey: 'anonymous',
+  geminiApiKey: '',
+  model: 'deepseek-chat',
   customBaseUrl: 'https://api.proxyapi.ru/v1/chat/completions',
   customModel: 'deepseek/deepseek-v4.1-flash-1017',
-  geminiModel: 'gemini-4-hydrogen',
-  temperature: 0.2, maxTokens: 8192,
-  systemPrompt: 'Ты — методист. Возвращаешь только валидный JSON без markdown.',
+  kiloModel: 'deepseek/deepseek-chat-v3-0324:free',
+  geminiModel: 'gemini-2.5-flash',
+  temperature: 0.3,
+  maxTokens: 8192,
+  systemPrompt: 'Ты — опытный школьный методист РФ. Соблюдай ФГОС и уважительную субординацию («вы»). Возвращай только валидный JSON без markdown.',
+  pocketBaseUrl: '',
 };
 
 const KEY = 'vs25_llm_settings';
-// ---------------------------------------------------------------------------
-// LLM settings storage — in-memory cache + native secure storage for keys.
-// On Android the API keys must NOT sit in plain localStorage: they are kept
-// in SecurePrefsHelper via VS25Native setSecret/getSecret, and only the
-// non-secret remainder of the settings is persisted to localStorage.
-// On web there is no secure store, so keys stay in localStorage as before.
-// ---------------------------------------------------------------------------
-
 let memorySettings: LlmSettings | null = null;
 let hydratePromise: Promise<LlmSettings> | null = null;
 
-const SECRET_FIELDS: Array<{ field: 'apiKey' | 'customApiKey' | 'geminiApiKey'; storageKey: string }> = [
+const SECRET_FIELDS: Array<{ field: 'apiKey' | 'customApiKey' | 'kiloApiKey' | 'geminiApiKey'; storageKey: string }> = [
   { field: 'apiKey', storageKey: 'vs25.llm.apiKey' },
   { field: 'customApiKey', storageKey: 'vs25.llm.customApiKey' },
+  { field: 'kiloApiKey', storageKey: 'vs25.llm.kiloApiKey' },
   { field: 'geminiApiKey', storageKey: 'vs25.llm.geminiApiKey' },
 ];
 
@@ -88,7 +109,7 @@ export function saveSettings(s: LlmSettings): void {
   memorySettings = { ...s };
   const native = isNativePlatform();
   try {
-    const toStore = native ? { ...s, apiKey: '', customApiKey: '', geminiApiKey: '' } : s;
+    const toStore = native ? { ...s, apiKey: '', customApiKey: '', kiloApiKey: '', geminiApiKey: '' } : s;
     localStorage.setItem(KEY, JSON.stringify(toStore));
   } catch { /* storage unavailable */ }
   if (native) {
@@ -98,11 +119,6 @@ export function saveSettings(s: LlmSettings): void {
   }
 }
 
-/**
- * Reads API keys from the native secure store into the in-memory settings
- * (and migrates legacy plain localStorage keys on first run). Call once at
- * app start on Android; a no-op resolving current settings on web.
- */
 export function hydrateSecureSettings(): Promise<LlmSettings> {
   if (!isNativePlatform()) return Promise.resolve(loadSettings());
   if (hydratePromise) return hydratePromise;
@@ -111,29 +127,21 @@ export function hydrateSecureSettings(): Promise<LlmSettings> {
     for (const { field, storageKey } of SECRET_FIELDS) {
       try {
         const { value } = await VS25Native.getSecret({ key: storageKey });
-        if (value) {
-          s[field] = value;
-        } else if (s[field]) {
-          await VS25Native.setSecret({ key: storageKey, value: s[field] });
-        }
-      } catch { /* secure store unavailable — keep whatever we have */ }
+        if (value) s[field] = value;
+        else if (s[field]) await VS25Native.setSecret({ key: storageKey, value: s[field] });
+      } catch { /* keep fallback */ }
     }
     memorySettings = s;
     try {
-      localStorage.setItem(KEY, JSON.stringify({ ...s, apiKey: '', customApiKey: '', geminiApiKey: '' }));
+      localStorage.setItem(KEY, JSON.stringify({ ...s, apiKey: '', customApiKey: '', kiloApiKey: '', geminiApiKey: '' }));
     } catch { /* storage unavailable */ }
     return { ...s };
   })();
   return hydratePromise;
 }
 
-// ---------------------------------------------------------------------------
-// TTS settings — voice/speed/pitch/timbre/deHiss, used by the player and
-// executor. Ranges match the native AudioDspProcessor clamps.
-// ---------------------------------------------------------------------------
-
+// Совместимость с тестами ttsSettings.test.ts (ключи и диапазоны сохранены)
 export type TtsVoiceId = 'irina' | 'ruslan';
-
 export interface TtsSettings {
   voiceId: TtsVoiceId;
   speed: number;
@@ -141,15 +149,7 @@ export interface TtsSettings {
   timbre: number;
   deHiss: boolean;
 }
-
-export const DEFAULT_TTS_SETTINGS: TtsSettings = {
-  voiceId: 'irina',
-  speed: 1.12,
-  pitchSemitones: 0,
-  timbre: 0,
-  deHiss: true,
-};
-
+export const DEFAULT_TTS_SETTINGS: TtsSettings = { voiceId: 'irina', speed: 1.12, pitchSemitones: 0, timbre: 0, deHiss: true };
 const TTS_KEY = 'vs25.ttsSettings.v1';
 
 function clampNumber(v: unknown, min: number, max: number, fallback: number): number {
@@ -172,42 +172,66 @@ export function loadTtsSettings(): TtsSettings {
   try {
     const raw = localStorage.getItem(TTS_KEY);
     return normalizeTtsSettings(raw ? JSON.parse(raw) : null);
-  } catch {
-    return { ...DEFAULT_TTS_SETTINGS };
-  }
+  } catch { return { ...DEFAULT_TTS_SETTINGS }; }
 }
 
 export function saveTtsSettings(s: TtsSettings): TtsSettings {
   const normalized = normalizeTtsSettings(s);
-  try {
-    localStorage.setItem(TTS_KEY, JSON.stringify(normalized));
-  } catch { /* storage unavailable */ }
+  try { localStorage.setItem(TTS_KEY, JSON.stringify(normalized)); } catch { /* ignore */ }
   return normalized;
 }
 
+// Системный движок и голос Android (@Voice / RuVoice / RHVoice / Google Offline)
+export interface SystemVoicePref { enginePackage: string; voiceName: string; }
+const SYS_VOICE_KEY = 'vs25.systemVoice.v1';
+
+export function loadSystemVoicePref(): SystemVoicePref {
+  try {
+    const raw = localStorage.getItem(SYS_VOICE_KEY);
+    const p = raw ? (JSON.parse(raw) as Partial<SystemVoicePref>) : {};
+    return { enginePackage: typeof p.enginePackage === 'string' ? p.enginePackage : '', voiceName: typeof p.voiceName === 'string' ? p.voiceName : '' };
+  } catch { return { enginePackage: '', voiceName: '' }; }
+}
+
+export function saveSystemVoicePref(pref: SystemVoicePref): void {
+  try { localStorage.setItem(SYS_VOICE_KEY, JSON.stringify(pref)); } catch { /* ignore */ }
+}
+
 export function hasKey(s: LlmSettings, p: LlmProvider = s.provider): boolean {
+  if (p === 'kilo') return true;
   if (p === 'gemini') return s.geminiApiKey.trim().length > 0;
   if (p === 'custom') return s.customApiKey.trim().length > 0 && s.customBaseUrl.trim().length > 0;
   return s.apiKey.trim().length > 0;
 }
+
 export function activeKey(s: LlmSettings): string {
   if (s.provider === 'gemini') return s.geminiApiKey;
   if (s.provider === 'custom') return s.customApiKey;
+  if (s.provider === 'kilo') return s.kiloApiKey.trim() || 'anonymous';
   return s.apiKey;
 }
+
 export function activeModel(s: LlmSettings): string {
   if (s.provider === 'gemini') return s.geminiModel;
   if (s.provider === 'custom') return s.customModel;
+  if (s.provider === 'kilo') return s.kiloModel;
   return s.model;
 }
+
 export function withActiveKey(s: LlmSettings, k: string): LlmSettings {
   if (s.provider === 'gemini') return { ...s, geminiApiKey: k.trim() };
   if (s.provider === 'custom') return { ...s, customApiKey: k.trim() };
+  if (s.provider === 'kilo') return { ...s, kiloApiKey: k.trim() || 'anonymous' };
   return { ...s, apiKey: k.trim() };
 }
+
 export function withActiveModel(s: LlmSettings, m: string): LlmSettings {
   if (s.provider === 'gemini') return { ...s, geminiModel: m };
   if (s.provider === 'custom') return { ...s, customModel: m };
+  if (s.provider === 'kilo') return { ...s, kiloModel: m };
   return { ...s, model: m };
 }
-export function providerMeta(p: LlmProvider): ProviderMeta { return PROVIDERS.find((x) => x.id === p) ?? PROVIDERS[0]; }
+
+export function providerMeta(p: LlmProvider): ProviderMeta {
+  return PROVIDERS.find((x) => x.id === p) ?? PROVIDERS[0];
+}

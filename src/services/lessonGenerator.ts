@@ -1,22 +1,17 @@
 import type { Lesson } from '../engine/core/schema';
-import { ACTION_TYPES, validateLesson } from '../engine/core/schema';
+import { validateLesson } from '../engine/core/schema';
 import type { LlmSettings } from './settings';
 import { callLlm } from './llmClient';
-import { compileLesson, compileSlide, DslLessonSchema, DslSlideSchema, type DslSlide } from './lessonCompiler';
-import { z } from 'zod';
+import { compileSlide, DslSlideSchema, type DslSlide } from './lessonCompiler';
 
 export interface GenerateParams {
   subject: 'physics' | 'informatics' | 'probability' | 'finance' | 'extra';
   grade: number;
   topic: string;
   difficulty: 'easy' | 'medium' | 'hard';
+  dialogueMode?: boolean;
+  sourceMaterial?: string;
 }
-
-// ---------------------------------------------------------------------------
-// Stage 1 — Plan (8–15 slides, templates + theses). The user can review/edit
-// this plan before any slide content is generated, which keeps generation
-// cheap and lets the teacher steer the lesson.
-// ---------------------------------------------------------------------------
 
 export interface LessonPlanSlide {
   template: DslSlide['template'];
@@ -31,29 +26,40 @@ export interface LessonPlan {
   totalMin: number;
 }
 
+const FGOS_RULES = `Требования ФГОС и живого урока:
+- Обращение к ученику уважительное, на «вы» (школьная субординация).
+- Суммарная длительность озвучки — около 30 минут (14–16 слайдов, 3500–4000 слов речи на весь урок).
+- Никаких заезженных шаблонов: конкретные жизненные примеры из быта, спорта, техники и природы РФ.
+- Если тема расчётная — включи пошаговый разбор 2–3 типовых задач («Дано → Найти → Идея → KaTeX → Проверка здравым смыслом → Ловушка на контрольной»).
+- Финальный слайд — чёткий конспект в тетрадь + домашнее задание.`;
+
 export function buildPlanPrompt(p: GenerateParams): string {
-  return `Ты — методист. Составь ПЛАН интерактивного урока по теме "${p.topic}" для ${p.grade} класса, предмет ${p.subject}, сложность ${p.difficulty}.
+  const mat = p.sourceMaterial?.trim()
+    ? `\n\nОпорный материал (Инфоурок / конспект учителя — переработай, не копируй сухо):\n${p.sourceMaterial.trim().slice(0, 3500)}`
+    : '';
+  const dlg = p.dialogueMode
+    ? '\n- Включай естественные диалоги: пометки [УЧИТЕЛЬ]: и [УЧЕНИК]: (живой вопрос из класса и развёрнутый ответ учителя).'
+    : '';
+  return `Ты — опытный школьный методист РФ. Составь ПЛАН полноценного 30-минутного урока по теме "${p.topic}" для ${p.grade} класса (предмет: ${p.subject}, сложность: ${p.difficulty}).
+${FGOS_RULES}${dlg}${mat}
+
 Верни ТОЛЬКО валидный JSON:
 {
   "title": "Название урока",
   "slides": [
-    {"template": "explain|formula|orbit3d|quiz|graph", "title": "Заголовок слайда", "thesis": "1-2 предложения о содержании", "durationMin": 2}
+    {"template": "explain|formula|orbit3d|quiz|graph", "title": "Заголовок слайда", "thesis": "1-2 предложения с примером/целью", "durationMin": 2}
   ]
 }
-Правила:
-- 10–15 слайдов, суммарно 30–40 минут.
-- Первые 2 слайда — введение и наблюдение, затем законы/формулы, 2–3 quiz, 1–2 graph, 1 orbit3d (если уместно), финальный слайд — конспект.
-- template: explain (текст+пули), formula (формула+пояснение), orbit3d (3D-сцена+выноски), quiz (вопрос+варианты), graph (график).
-- durationMin от 1 до 4.
-- Не выдумывай поля.`;
+Правила шаблонов:
+- 14–16 слайдов, суммарно 28–32 минуты.
+- Этапы ФГОС: мотивация/проблема -> наблюдение -> новое знание (formula/graph/orbit3d) -> разбор типовых задач -> первичное закрепление (2–3 quiz) -> конспект и итоги.
+- template строго из: explain, formula, orbit3d, quiz, graph.
+- durationMin от 1 до 4.`;
 }
 
 export async function generatePlan(p: GenerateParams, s: LlmSettings): Promise<LessonPlan> {
   const raw = await callLlm(
-    [
-      { role: 'system', content: s.systemPrompt },
-      { role: 'user', content: buildPlanPrompt(p) },
-    ],
+    [{ role: 'system', content: s.systemPrompt }, { role: 'user', content: buildPlanPrompt(p) }],
     s,
   );
   const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '');
@@ -66,22 +72,13 @@ export async function generatePlan(p: GenerateParams, s: LlmSettings): Promise<L
       ? sl.template
       : 'explain',
     title: String(sl.title ?? 'Слайд').slice(0, 80),
-    thesis: String(sl.thesis ?? '').slice(0, 240),
+    thesis: String(sl.thesis ?? '').slice(0, 280),
     durationMin: Math.max(1, Math.min(5, Number(sl.durationMin) || 2)),
   }));
   return { title: parsed.title, slides, totalMin: slides.reduce((a, b) => a + b.durationMin, 0) };
 }
 
-// ---------------------------------------------------------------------------
-// Stage 2 — Batch generation of slides in compact DSL (2–3 per request), so
-// we never hit maxTokens on a single 14–16 slide monolith.
-// ---------------------------------------------------------------------------
-
-export interface BatchProgress {
-  done: number;
-  total: number;
-  repaired: number;
-}
+export interface BatchProgress { done: number; total: number; repaired: number; }
 
 export function buildSlideBatchPrompt(
   p: GenerateParams,
@@ -89,34 +86,33 @@ export function buildSlideBatchPrompt(
   batch: LessonPlanSlide[],
   batchIndex: number,
 ): string {
-  const planJson = JSON.stringify(plan.slides.map((s, i) => ({ i, template: s.template, title: s.title, thesis: s.thesis })));
-  const batchJson = JSON.stringify(batch.map((b) => ({ template: b.template, title: b.title, thesis: b.thesis, durationMin: b.durationMin })));
-  return `Ты — методист и режиссёр. Сгенерируй слайды урока "${plan.title}" по теме "${p.topic}" (${p.grade} кл., ${p.subject}, ${p.difficulty}) в компактном DSL.
-Полный план (для контекста): ${planJson}
-Сейчас сгенерируй ТОЛЬКО эти слайды (батч ${batchIndex + 1}): ${batchJson}
+  const dlg = p.dialogueMode
+    ? '\n- Обязательно чередуй реплики [УЧИТЕЛЬ]: и [УЧЕНИК]: (вопрос из класса с типичной ошибкой, затем мягкое объяснение учителя на «вы»).'
+    : '';
+  return `Урок: «${plan.title}» (${p.grade} кл., ${p.subject}, сложность: ${p.difficulty}). Батч #${batchIndex + 1}.
+Сгенерируй подробные слайды строго по списку:
+${batch.map((sl, i) => `${i + 1}. [${sl.template}] ${sl.title} (${sl.durationMin} мин) — ${sl.thesis}`).join('\n')}
 
-Верни ТОЛЬКО валидный JSON объекта { "slides": [ ... ] }, где каждый элемент — DSL-слайд:
+Верни ТОЛЬКО валидный JSON вида {"slides": [...]}:
 {
   "template": "explain|formula|orbit3d|quiz|graph",
-  "title": "...",
-  "subtitle": "опционально",
-  "speech": "текст реплики учителя (1-2 предложения, ~20-30 слов)" | ["реплика 1", "реплика 2"],
-  "bullets": ["пункт 1", ...],            // для explain
-  "tex": "E=mc^2",                       // для formula (KaTeX)
-  "formulaNote": "пояснение",             // для formula
-  "objectKind": "planetSystem",           // для orbit3d
-  "callouts": [{"text":"подпись"}],      // для orbit3d
-  "points": [[x,y], ...],                // для graph
-  "question": "...", "options": [...], "correctIndex": 0, "hint": "...", "explanation": "...", // для quiz
-  "lab": {"id":"...", "params":{"angle":45}}  // опционально
+  "title": "Заголовок",
+  "speech": ["Подробная живая реплика 1 (60–110 слов)", "Реплика 2 (60–110 слов)", "Реплика 3 (50–90 слов)"],
+  "bullets": ["Тезис 1", "Тезис 2", "Тезис 3"],
+  "tex": "KaTeX формула",
+  "formulaNote": "Пояснение и единицы СИ",
+  "objectKind": "blackhole|atom|planetSystem|pendulum|dna|gravityWell|prism",
+  "callouts": [{"text": "подпись"}],
+  "points": [[40, 240], [180, 90], [340, 220]],
+  "question": "...", "options": ["...", "...", "...", "..."], "correctIndex": 0, "hint": "...", "explanation": "...",
+  "lab": {"id": "projectile", "params": {"angle": 45, "speed": 20, "g": 9.81}}
 }
 Правила:
-- 2–3 реплики на слайд, каждая короткая и живая.
-- Для formula используй tex в KaTeX-нотации.
-- Для quiz: 4 варианта, ровно один верный, hint и explanation обязательны.
-- Для orbit3d: objectKind один из blackhole|atom|planetSystem|pendulum|dna|gravityWell|prism.
-- Координаты graph в пределах 24..376 / 36..264.
-- Не выдумывай несуществующие поля. Верни ТОЛЬКО JSON.`;
+- На каждый слайд 3–5 насыщенных реплик в speech (в среднем 220–280 слов на слайд, чтобы весь урок звучал ~30 минут!).${dlg}
+- Используй жизненные примеры, уважительную субординацию («вы»), без штампов.
+- Для quiz: 4 варианта, ровно 1 верный, hint и explanation обязательны.
+- Для graph: координаты x в 24..376, y в 36..264.
+- Верни ТОЛЬКО JSON без пояснений.`;
 }
 
 export async function generateSlideBatch(
@@ -127,10 +123,7 @@ export async function generateSlideBatch(
   s: LlmSettings,
 ): Promise<DslSlide[]> {
   const raw = await callLlm(
-    [
-      { role: 'system', content: s.systemPrompt },
-      { role: 'user', content: buildSlideBatchPrompt(p, plan, batch, batchIndex) },
-    ],
+    [{ role: 'system', content: s.systemPrompt }, { role: 'user', content: buildSlideBatchPrompt(p, plan, batch, batchIndex) }],
     s,
   );
   const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '');
@@ -142,21 +135,16 @@ export async function generateSlideBatch(
     try {
       return DslSlideSchema.parse(sl);
     } catch {
-      // Soft repair: keep template/title, drop broken fields.
-      const fallback = (sl && typeof sl === 'object' ? sl : {}) as Record<string, unknown>;
+      const fb = (sl && typeof sl === 'object' ? sl : {}) as Record<string, unknown>;
       return DslSlideSchema.parse({
-        template: fallback.template ?? batch[i]?.template ?? 'explain',
-        title: fallback.title ?? batch[i]?.title ?? `Слайд ${i + 1}`,
-        speech: fallback.speech ?? batch[i]?.thesis ?? '',
-        bullets: Array.isArray(fallback.bullets) ? fallback.bullets : undefined,
+        template: fb.template ?? batch[i]?.template ?? 'explain',
+        title: fb.title ?? batch[i]?.title ?? `Слайд ${i + 1}`,
+        speech: fb.speech ?? batch[i]?.thesis ?? '',
+        bullets: Array.isArray(fb.bullets) ? fb.bullets : undefined,
       });
     }
   });
 }
-
-// ---------------------------------------------------------------------------
-// Stage 3 — compile + validate + repair broken slides
-// ---------------------------------------------------------------------------
 
 export interface GenerateProgress {
   stage: 'plan' | 'slides' | 'repair' | 'done';
@@ -171,14 +159,11 @@ export async function generateLessonMulti(
   onProgress?: (pg: GenerateProgress) => void,
   planOverride?: LessonPlan,
 ): Promise<Lesson> {
-  onProgress?.({ stage: 'plan', message: 'Составляем план урока…', done: 0, total: 1 });
+  onProgress?.({ stage: 'plan', message: 'Составляем план урока по ФГОС…', done: 0, total: 1 });
   const plan = planOverride ?? (await generatePlan(p, s));
-
   const BATCH_SIZE = 2;
   const batches: LessonPlanSlide[][] = [];
-  for (let i = 0; i < plan.slides.length; i += BATCH_SIZE) {
-    batches.push(plan.slides.slice(i, i + BATCH_SIZE));
-  }
+  for (let i = 0; i < plan.slides.length; i += BATCH_SIZE) batches.push(plan.slides.slice(i, i + BATCH_SIZE));
 
   const allDsl: DslSlide[] = [];
   let repaired = 0;
@@ -193,41 +178,26 @@ export async function generateLessonMulti(
     try {
       batchDsl = await generateSlideBatch(p, plan, batches[bi], bi, s);
     } catch {
-      // Retry once with a smaller batch (single slide) before failing.
       batchDsl = [];
       for (const sl of batches[bi]) {
-        try {
-          const single = await generateSlideBatch(p, plan, [sl], bi, s);
-          batchDsl.push(...single);
-        } catch {
-          repaired++;
-          batchDsl.push({ template: sl.template, title: sl.title, speech: sl.thesis });
-        }
+        try { batchDsl.push(...(await generateSlideBatch(p, plan, [sl], bi, s))); }
+        catch { repaired++; batchDsl.push({ template: sl.template, title: sl.title, speech: sl.thesis }); }
       }
     }
     allDsl.push(...batchDsl);
   }
 
-  // Repair slides that failed Zod validation during compile.
   const slides: ReturnType<typeof compileSlide>[] = [];
   for (let i = 0; i < allDsl.length; i++) {
-    try {
-      slides.push(compileSlide(allDsl[i], i));
-    } catch {
+    try { slides.push(compileSlide(allDsl[i], i)); }
+    catch {
       repaired++;
       onProgress?.({ stage: 'repair', message: `Ремонтируем слайд ${i + 1}…`, done: i, total: allDsl.length });
-      const repairedDsl: DslSlide = { template: 'explain', title: allDsl[i]?.title ?? `Слайд ${i + 1}`, speech: allDsl[i]?.speech ?? 'Разбор темы.' };
-      slides.push(compileSlide(repairedDsl, i));
+      slides.push(compileSlide({ template: 'explain', title: allDsl[i]?.title ?? `Слайд ${i + 1}`, speech: allDsl[i]?.speech ?? 'Разбор темы.' }, i));
     }
   }
 
-  const slug = plan.title
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40) || 'vs25-lesson';
+  const slug = plan.title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'vs25-lesson';
   const finalLesson: Lesson = {
     schemaVersion: 1,
     id: slug,
@@ -237,55 +207,30 @@ export async function generateLessonMulti(
     slides: slides.map((sl, i) => ({ ...sl, id: `slide-${i + 1}` })),
   };
   validateLesson(finalLesson);
-
   onProgress?.({ stage: 'done', message: `Готово: ${finalLesson.slides.length} слайдов${repaired ? `, отремонтировано ${repaired}` : ''}.`, done: batches.length, total: batches.length });
   return finalLesson;
 }
 
-// Backwards-compatible single-shot entry point (used by tests/legacy).
 export function buildLessonPrompt(p: GenerateParams): string {
   return `Сгенерируй урок "${p.topic}" (${p.grade} кл., ${p.subject}).`;
 }
-
 export function parseLessonJson(raw: string): Lesson {
   const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '');
   return validateLesson(JSON.parse(cleaned));
 }
-
 export async function generateLesson(p: GenerateParams, s: LlmSettings): Promise<Lesson> {
   return generateLessonMulti(p, s);
 }
 
 const GEN_KEY = 'vs25.generated.v1';
-
 export interface GeneratedEntry {
-  id: string;
-  title: string;
-  subject: string;
-  grade: number;
-  slidesCount: number;
-  source: 'generated';
-  json: Lesson;
+  id: string; title: string; subject: string; grade: number; slidesCount: number; source: 'generated'; json: Lesson;
 }
-
 export function listGenerated(): GeneratedEntry[] {
-  try {
-    return JSON.parse(localStorage.getItem(GEN_KEY) ?? '[]');
-  } catch {
-    return [];
-  }
+  try { return JSON.parse(localStorage.getItem(GEN_KEY) ?? '[]'); } catch { return []; }
 }
-
 export function saveGenerated(lesson: Lesson): GeneratedEntry {
-  const entry: GeneratedEntry = {
-    id: lesson.id,
-    title: lesson.title,
-    subject: lesson.subject,
-    grade: lesson.grade,
-    slidesCount: lesson.slides.length,
-    source: 'generated',
-    json: lesson,
-  };
+  const entry: GeneratedEntry = { id: lesson.id, title: lesson.title, subject: lesson.subject, grade: lesson.grade, slidesCount: lesson.slides.length, source: 'generated', json: lesson };
   const all = listGenerated().filter((x) => x.id !== entry.id);
   all.push(entry);
   localStorage.setItem(GEN_KEY, JSON.stringify(all));

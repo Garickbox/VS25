@@ -1,212 +1,84 @@
-import { db, type JournalAttemptRecord } from './db';
+import { listAttempts, markAttemptsSynced, autoGrade, type Attempt } from './progress';
+import { listProfiles } from './profiles';
+import { getAllLessons } from '../lessons';
+import { loadSettings } from './settings';
 
-/**
- * Клиент единого сервера электронного журнала PocketBase (один бинарник ~25 МБ на РФ VPS).
- * Офлайн-первичная очередь (Outbox): каждая оценка сохраняется локально с уникальным attemptId
- * и улетает на сервер при появлении сети без дублей.
- */
-
-export async function recordJournalAttemptLocal(
-  record: Omit<JournalAttemptRecord, 'syncStatus' | 'createdAt' | 'updatedAt'>
-): Promise<JournalAttemptRecord> {
-  const now = new Date().toISOString();
-  const full: JournalAttemptRecord = {
-    ...record,
-    syncStatus: 'pending',
-    createdAt: now,
-    updatedAt: now,
-  };
-  await db.journal.put(full);
-  return full;
+function resolveJournalEndpoint(): string {
+  const base = (loadSettings().pocketBaseUrl ?? '').trim().replace(/\/+$/, '');
+  if (!base) throw new Error('Укажите URL сервера PocketBase в Настройках.');
+  return `${base}/api/collections/journal_entries/records`;
 }
 
-export async function overrideJournalGrade(
-  attemptId: string,
-  newGrade: 2 | 3 | 4 | 5,
-  teacherComment: string
-): Promise<JournalAttemptRecord | null> {
-  const existing = await db.journal.get(attemptId);
-  if (!existing) return null;
-  const updated: JournalAttemptRecord = {
-    ...existing,
-    finalGrade: newGrade,
-    manualOverride: true,
-    teacherComment: teacherComment.trim(),
-    syncStatus: 'pending',
-    updatedAt: new Date().toISOString(),
-  };
-  await db.journal.put(updated);
-  return updated;
-}
+export async function syncJournalToPocketBase(): Promise<{ pushed: number; failed: number }> {
+  const url = resolveJournalEndpoint();
+  const profiles = new Map(listProfiles().map((p) => [p.id, p]));
+  const lessons = new Map(getAllLessons().map((l) => [l.id, l]));
+  const pending = listAttempts().filter((a) => !a.synced);
+  if (pending.length === 0) return { pushed: 0, failed: 0 };
 
-export async function syncJournalOutbox(
-  pocketBaseUrl: string,
-  pocketBaseToken = ''
-): Promise<{ pushed: number; pulled: number; error?: string }> {
-  const base = pocketBaseUrl.trim().replace(/\/+$/, '');
-  if (!base) {
-    return { pushed: 0, pulled: 0, error: 'Укажите адрес сервера PocketBase (на РФ VPS) в настройках.' };
-  }
-
-  const pending = await db.journal.where('syncStatus').anyOf('pending', 'failed').toArray();
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (pocketBaseToken.trim()) {
-    headers.Authorization = `Bearer ${pocketBaseToken.trim()}`;
-  }
-
-  let pushed = 0;
-  for (const item of pending) {
+  const ok = new Set<string>();
+  let failed = 0;
+  for (const a of pending) {
+    const p = profiles.get(a.profileId);
+    const l = lessons.get(a.lessonId);
     try {
-      const resp = await fetch(`${base}/api/collections/journal_attempts/records`, {
+      const res = await fetch(url, {
         method: 'POST',
-        headers,
-        body: JSON.stringify(item),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          student_id: a.profileId,
+          student_name: p?.name ?? a.profileId,
+          grade_class: p?.grade ?? null,
+          lesson_id: a.lessonId,
+          lesson_title: l?.title ?? a.lessonId,
+          slides_completed: a.slidesCompleted,
+          total_slides: a.totalSlides,
+          score: a.grade ?? autoGrade(a.slidesCompleted, a.totalSlides),
+          teacher_comment: a.teacherComment ?? '',
+          completed_at: new Date(a.completedAt).toISOString(),
+        }),
       });
-      if (resp.ok || resp.status === 409) {
-        await db.journal.update(item.attemptId, {
-          syncStatus: 'synced',
-          updatedAt: new Date().toISOString(),
-        });
-        pushed += 1;
-      } else {
-        await db.journal.update(item.attemptId, { syncStatus: 'failed' });
-      }
-    } catch {
-      await db.journal.update(item.attemptId, { syncStatus: 'failed' });
-    }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      ok.add(`${a.profileId}:${a.lessonId}`);
+    } catch { failed++; }
   }
-
-  let pulled = 0;
-  try {
-    const resp = await fetch(`${base}/api/collections/journal_attempts/records?perPage=200&sort=-createdAt`, {
-      headers,
-    });
-    if (resp.ok) {
-      const data = (await resp.json()) as { items?: JournalAttemptRecord[] };
-      for (const remote of data.items ?? []) {
-        if (!remote.attemptId) continue;
-        const local = await db.journal.get(remote.attemptId);
-        if (!local || new Date(remote.updatedAt) > new Date(local.updatedAt)) {
-          await db.journal.put({ ...remote, syncStatus: 'synced' });
-          pulled += 1;
-        }
-      }
-    }
-  } catch {
-    // offline pull ignored gracefully
-  }
-
-  return { pushed, pulled };
+  if (ok.size > 0) markAttemptsSynced(ok);
+  return { pushed: ok.size, failed };
 }
 
-export function exportJournalToCsv(rows: JournalAttemptRecord[]): string {
-  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const header = [
-    'Ученик',
-    'Класс',
-    'Урок',
-    'Процент %',
-    'Автооценка',
-    'Итоговая оценка',
-    'Ручная правка',
-    'Задания',
-    'Лаборатория',
-    'Время (мин)',
-    'Статус отправки',
-    'Комментарий учителя',
-    'Дата',
-  ].join(';');
-
-  const lines = rows.map((r) =>
-    [
-      esc(r.studentName),
-      esc(r.studentClass),
-      esc(r.lessonTitle),
-      r.percent,
-      r.autoGrade,
-      r.finalGrade,
-      r.manualOverride ? 'Да' : 'Нет',
-      esc(`${r.solvedCount}/${r.totalTasks}`),
-      r.labCompleted ? 'Выполнена' : 'Нет',
-      Math.max(1, Math.round(r.timeSpentSec / 60)),
-      r.syncStatus === 'synced' ? 'В базе' : r.syncStatus === 'failed' ? 'Ошибка сети' : 'В очереди',
-      esc(r.teacherComment ?? ''),
-      esc(new Date(r.createdAt).toLocaleString('ru-RU')),
-    ].join(';')
-  );
-
-  // UTF-8 BOM для корректного открытия русских букв в Excel
-  return `\uFEFF${header}\n${lines.join('\n')}`;
+function csvCell(v: string | number | undefined): string {
+  const s = String(v ?? '').replace(/"/g, '""');
+  return `"${s}"`;
 }
 
-export async function seedDemoJournalIfEmpty(): Promise<void> {
-  const count = await db.journal.count();
-  if (count > 0) return;
-  const now = Date.now();
-  const demo: JournalAttemptRecord[] = [
-    {
-      attemptId: 'seed_1',
-      studentName: 'Алексей Морозов',
-      studentClass: '9А',
-      lessonId: 'physics-momentum-film',
-      lessonTitle: 'Закон сохранения импульса и реактивное движение',
-      percent: 94,
-      autoGrade: 5,
-      finalGrade: 5,
-      manualOverride: false,
-      aiComment: 'Отличное объяснение отдачи при запуске ракеты и верная проверка размерности.',
-      openAnswer: 'Потому что система «ракета + газы» замкнута: газы летят назад с большим импульсом, значит ракета получает равный импульс вперёд.',
-      notebookSnippet: 'p = m·v; p₁ + p₂ = const; закон сохранения импульса работает в замкнутой системе.',
-      solvedCount: 3,
-      totalTasks: 3,
-      labCompleted: true,
-      timeSpentSec: 2340,
-      syncStatus: 'pending',
-      createdAt: new Date(now - 3600 * 1000 * 4).toISOString(),
-      updatedAt: new Date(now - 3600 * 1000 * 4).toISOString(),
-    },
-    {
-      attemptId: 'seed_2',
-      studentName: 'Дарья Соколова',
-      studentClass: '9А',
-      lessonId: 'physics-momentum-film',
-      lessonTitle: 'Закон сохранения импульса и реактивное движение',
-      percent: 82,
-      autoGrade: 4,
-      finalGrade: 4,
-      manualOverride: false,
-      aiComment: 'Все задачи решены верно, в расчётной задаче понадобилась одна подсказка с переводом единиц.',
-      openAnswer: 'Импульсы уравновешивают друг друга, поэтому при выходе газа корпус получает скорость в обратную сторону.',
-      notebookSnippet: 'Суммарный импульс до взаимодействия равен суммарному импульсу после.',
-      solvedCount: 3,
-      totalTasks: 3,
-      labCompleted: true,
-      timeSpentSec: 2580,
-      syncStatus: 'pending',
-      createdAt: new Date(now - 3600 * 1000 * 9).toISOString(),
-      updatedAt: new Date(now - 3600 * 1000 * 9).toISOString(),
-    },
-    {
-      attemptId: 'seed_3',
-      studentName: 'Максим Орлов',
-      studentClass: '9А',
-      lessonId: 'physics-ballistics-9',
-      lessonTitle: 'Баллистика: движение под углом к горизонту',
-      percent: 64,
-      autoGrade: 3,
-      finalGrade: 3,
-      manualOverride: false,
-      aiComment: 'Понял разложение скорости на оси, но перепутал время подъёма и полное время полёта.',
-      openAnswer: 'По горизонтали скорость не меняется без трения воздуха.',
-      notebookSnippet: 'H = v₀²·sin²α / (2g); L = v₀²·sin(2α) / g',
-      solvedCount: 2,
-      totalTasks: 3,
-      labCompleted: false,
-      timeSpentSec: 1860,
-      syncStatus: 'pending',
-      createdAt: new Date(now - 3600 * 1000 * 24).toISOString(),
-      updatedAt: new Date(now - 3600 * 1000 * 24).toISOString(),
-    },
+export function exportJournalCsv(rows: Attempt[]): void {
+  const profiles = new Map(listProfiles().map((p) => [p.id, p]));
+  const lessons = new Map(getAllLessons().map((l) => [l.id, l]));
+  const header = ['Ученик', 'Класс', 'Урок', 'Пройдено', 'Всего', 'Оценка', 'Комментарий', 'Дата'];
+  const lines = [
+    header.map(csvCell).join(';'),
+    ...rows.map((a) => {
+      const p = profiles.get(a.profileId);
+      const l = lessons.get(a.lessonId);
+      return [
+        p?.name ?? a.profileId,
+        p?.grade ?? '',
+        l?.title ?? a.lessonId,
+        a.slidesCompleted,
+        a.totalSlides,
+        a.grade ?? autoGrade(a.slidesCompleted, a.totalSlides),
+        a.teacherComment ?? '',
+        new Date(a.completedAt).toLocaleString('ru-RU'),
+      ].map(csvCell).join(';');
+    }),
   ];
-  await db.journal.bulkPut(demo);
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `vs25-journal-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

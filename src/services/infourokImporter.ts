@@ -1,71 +1,48 @@
-export interface ImportedSourceMaterial {
-  sourceUrl: string;
+export interface InfourokMaterial {
   title: string;
-  cleanText: string;
-  detectedKeyTerms: string[];
-  detectedProblemsCount: number;
-  importedVia: 'url' | 'paste';
+  sourceUrl?: string;
+  keyPoints: string[];
+  rawText: string;
 }
 
-function stripHtml(raw: string): string {
-  return raw
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, '\n')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&laquo;|&raquo;/g, '"')
-    .replace(/&mdash;/g, '—')
-    .replace(/&amp;/g, '&')
-    .replace(/\n{3,}/g, '\n\n')
-    .replace(/[ \t]{2,}/g, ' ')
-    .trim();
+function stripHtml(html: string): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('script, style, nav, footer, header, noscript').forEach((el) => el.remove());
+  return (doc.body?.textContent ?? '').replace(/\s+\n/g, '\n').replace(/[ \t]{2,}/g, ' ').trim();
 }
 
-export function parseSourceMaterialText(rawInput: string, sourceUrl = ''): ImportedSourceMaterial {
-  const isHtml = /<(html|body|div|p|h1|h2|article)/i.test(rawInput);
-  const cleanText = isHtml ? stripHtml(rawInput) : rawInput.trim();
-  const lines = cleanText.split('\n').map((l) => l.trim()).filter(Boolean);
-  const title = lines[0]?.slice(0, 110) || 'Импортированная тема';
-
-  const termMatches = cleanText.match(/[А-ЯЁ][а-яё]+(?:\s+[а-яё]+){0,2}\s+[—–-]\s+[^.\n]{10,80}/g) ?? [];
-  const detectedKeyTerms = Array.from(new Set(termMatches.map((m) => m.trim()))).slice(0, 6);
-  const problemMatches = cleanText.match(/(?:^|\n)\s*(?:задача|пример|упражнение|дано)[:\s№\d]/gi) ?? [];
-
+export function parseInfourokText(input: string, sourceUrl?: string): InfourokMaterial {
+  const text = /<[a-z][\s\S]*>/i.test(input) ? stripHtml(input) : input.trim();
+  const lines = text
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 18);
+  const title = lines[0]?.slice(0, 120) || 'Материал с Инфоурока';
+  const keyPoints = lines
+    .slice(1)
+    .filter((l) => l.length <= 280)
+    .slice(0, 12);
   return {
-    sourceUrl,
     title,
-    cleanText: cleanText.slice(0, 18000),
-    detectedKeyTerms,
-    detectedProblemsCount: problemMatches.length,
-    importedVia: sourceUrl ? 'url' : 'paste',
+    sourceUrl,
+    keyPoints: keyPoints.length ? keyPoints : lines.slice(0, 8),
+    rawText: text.slice(0, 6000),
   };
 }
 
-/**
- * Гибридный импорт с Инфоурока (РФ-домен, открывается без VPN).
- * Если браузерный CORS или капча ограничивает прямой fetch,
- * возвращает понятное сообщение для резервной вставки текста/HTML.
- */
-export async function tryImportFromInfourokUrl(url: string): Promise<ImportedSourceMaterial> {
+/** Пытается загрузить страницу напрямую; если CORS мешает, просит вставить текст вручную. */
+export async function fetchInfourokMaterial(url: string): Promise<InfourokMaterial> {
   const trimmed = url.trim();
-  if (!trimmed.startsWith('http')) {
-    throw new Error('Вставьте полную ссылку (начинается с https://infourok.ru/...)');
+  if (!/^https?:\/\//i.test(trimmed)) {
+    throw new Error('Укажите ссылку, начинающуюся с https://');
   }
+  let res: Response;
   try {
-    const resp = await fetch(trimmed, { method: 'GET' });
-    if (!resp.ok) {
-      throw new Error(`Сайт вернул статус ${resp.status}`);
-    }
-    const html = await resp.text();
-    const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-    const parsed = parseSourceMaterialText(html, trimmed);
-    if (titleMatch?.[1]) {
-      parsed.title = stripHtml(titleMatch[1]).replace(/\s*[-|].*$/, '').trim();
-    }
-    return parsed;
+    res = await fetch(trimmed);
   } catch {
-    throw new Error(
-      'Браузер ограничил прямой доступ к странице (CORS или защита от ботов). Откройте урок на Инфоуроке, скопируйте текст (или Ctrl+S → HTML) и вставьте в поле ниже — парсер сам выделит определения и задачи.'
-    );
+    throw new Error('Сайт заблокировал прямой запрос из WebView (CORS). Скопируйте текст конспекта со страницы Инфоурока и вставьте в поле ниже.');
   }
+  if (!res.ok) throw new Error(`Сервер вернул HTTP ${res.status}. Вставьте текст вручную.`);
+  const html = await res.text();
+  return parseInfourokText(html, trimmed);
 }
