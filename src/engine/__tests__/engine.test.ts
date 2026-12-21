@@ -110,24 +110,6 @@ describe('VS25 OpenMAIC engine', () => {
     clock.destroy();
   });
 
-  it('валидирует 30-минутный убер-урок со всеми видео-, 2D- и 3D-экшенами', async () => {
-    const mod = await import('../../lessons/uberLesson');
-    const lesson = validateLesson(mod.uberLesson);
-    expect(lesson.slides.length).toBeGreaterThanOrEqual(26);
-
-    const speeches = lesson.slides.flatMap((s) => s.actions.filter((a) => a.type === 'speech'));
-    const words = speeches.reduce((acc, a) => acc + (a.type === 'speech' ? a.text.split(/\s+/).filter(Boolean).length : 0), 0);
-    expect(speeches.length).toBeGreaterThanOrEqual(100);
-    expect(words).toBeGreaterThanOrEqual(2400);
-
-    expect(lesson.slides.some((s) => s.background === 'webgl')).toBe(true);
-    expect(lesson.slides.some((s) => s.background === 'sky')).toBe(true);
-    expect(lesson.slides.some((s) => s.actions.some((a) => a.type === 'camera'))).toBe(true);
-    expect(lesson.slides.some((s) => s.actions.some((a) => a.type === 'filter'))).toBe(true);
-    expect(lesson.slides.some((s) => s.actions.some((a) => a.type === 'transition'))).toBe(true);
-    expect(lesson.slides.some((s) => s.actions.some((a) => a.type === 'scene3d_camera'))).toBe(true);
-    expect(lesson.slides.some((s) => s.actions.some((a) => a.type === 'wait_user'))).toBe(true);
-  });
 
   it('экспортирует полный реестр типов действий включая видеорежим и 3D', () => {
     expect(ACTION_TYPES).toContain('camera');

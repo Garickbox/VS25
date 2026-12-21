@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { OpenMAICPlayer } from './engine';
+import { MoviePlayer } from './engine/video/MoviePlayer';
+import { isVideoLesson } from './engine/video/videoSchema';
 import type { LessonEntry } from './lessons';
 import { getCurrentProfile, type Profile } from './services/profiles';
 import { recordAttempt } from './services/progress';
@@ -24,45 +26,56 @@ export default function App() {
     recordAttempt({ profileId: profile.id, lessonId: running.id, slidesCompleted: c, totalSlides: t, completedAt: Date.now() });
   }, [profile, running]);
 
+  const handleVideoFinish = useCallback((scorePct: number, completed: number, total: number) => {
+    if (!profile || !running) return;
+    const grade = scorePct >= 90 ? 5 : scorePct >= 72 ? 4 : scorePct >= 50 ? 3 : 2;
+    recordAttempt({ profileId: profile.id, lessonId: running.id, slidesCompleted: completed, totalSlides: total, grade, completedAt: Date.now() });
+  }, [profile, running]);
+
   useEffect(() => {
-    // Pull LLM keys out of the native encrypted store first (Android), then
-    // warm the configured voice so the first phrase has no synth cold start.
-    // Warm the TTS voice immediately in parallel with secure-settings hydration:
-    // model load + test phrase synthesis must not wait behind the settings store.
     const initialTts = loadTtsSettings();
-    void ttsService.warmup(initialTts.voiceId, initialTts.deHiss);
-    void hydrateSecureSettings()
-      .catch(() => undefined)
-      .finally(() => {
-        const tts = loadTtsSettings();
-        if (tts.voiceId !== initialTts.voiceId || tts.deHiss !== initialTts.deHiss) {
-          void ttsService.warmup(tts.voiceId, tts.deHiss);
-        }
-      });
-    logger.info('App', 'mounted');
+    void ttsService.warmup(initialTts.voiceId, false);
+    void hydrateSecureSettings().catch(() => undefined);
+    logger.info('App', 'mounted (video-v1 engine)');
   }, []);
 
   if (screen === 'profiles' || !profile) return <ProfilesScreen onEnter={(p) => { setProfile(p); setScreen('catalog'); }} />;
   if (screen === 'settings') return <SettingsScreen onBack={() => setScreen('catalog')} />;
   if (screen === 'generate') return <GenerateScreen onBack={() => setScreen('catalog')} onGenerated={() => setScreen('catalog')} />;
   if (screen === 'progress') return <ProgressScreen profile={profile} onBack={() => setScreen('catalog')} />;
-  if (screen === 'player' && running) return (
-    <OpenMAICPlayer
-      lessonJson={running.json}
-      mode={profile.role === 'teacher' ? 'teacher' : 'student'}
-      onExit={() => { setRunning(null); setScreen('catalog'); }}
-      onFinish={handleFinish}
-    />
-  );
+
+  if (screen === 'player' && running) {
+    if (isVideoLesson(running.json)) {
+      return (
+        <MoviePlayer
+          lesson={running.json}
+          onExit={() => { setRunning(null); setScreen('catalog'); }}
+          onFinish={handleVideoFinish}
+        />
+      );
+    }
+    return (
+      <OpenMAICPlayer
+        lessonJson={running.json}
+        mode={profile.role === 'teacher' ? 'teacher' : 'student'}
+        onExit={() => { setRunning(null); setScreen('catalog'); }}
+        onFinish={handleFinish}
+      />
+    );
+  }
 
   return (
     <CatalogScreen
       profile={profile}
       onRun={(l) => { setRunning(l); setScreen('player'); }}
-      onGenerate={() => setScreen('generate')}
+      onGenerate={() => setGenerateOrCatalog(setScreen)}
       onProgress={() => setScreen('progress')}
       onSettings={() => setScreen('settings')}
       onLogout={() => { setProfile(null); setScreen('profiles'); }}
     />
   );
+}
+
+function setGenerateOrCatalog(setScreen: (s: Screen) => void) {
+  setScreen('generate');
 }

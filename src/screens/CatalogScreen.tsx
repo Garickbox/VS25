@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { getAllLessons, type LessonEntry } from '../lessons';
+import { isVideoLesson } from '../engine/video/videoSchema';
+import { formatTimeMs } from '../engine/video/videoClock';
 import { logout, type Profile } from '../services/profiles';
 import { unlockAudio } from '../engine/core/executor';
-import { exportLessonToVs25, importLessonFile, pickAndImportVs25Folder } from '../services/folderPackService';
-import type { Lesson } from '../engine/core/schema';
+import {
+  exportLessonToVs25,
+  importLessonFile,
+  pickAndImportVs25Folder,
+  removeExternalLesson,
+  type AnyLessonJson,
+} from '../services/folderPackService';
 
 interface Props {
   profile: Profile;
@@ -36,15 +43,19 @@ export function CatalogScreen({ profile, onRun, onGenerate, onProgress, onSettin
     try {
       const entry = await importLessonFile(file);
       setLessons(getAllLessons());
-      setStatus(`Импортирован урок «${entry.title}» (${entry.slidesCount} сл.).`);
+      setStatus(`Загружен урок «${entry.title}».`);
     } catch (e) { setStatus(`Ошибка импорта: ${e instanceof Error ? e.message : String(e)}`); }
   }
 
   async function onExport(entry: LessonEntry) {
-    try {
-      const msg = await exportLessonToVs25(entry.json as Lesson);
-      setStatus(msg);
-    } catch (e) { setStatus(`Ошибка экспорта: ${e instanceof Error ? e.message : String(e)}`); }
+    try { setStatus(await exportLessonToVs25(entry.json as AnyLessonJson)); }
+    catch (e) { setStatus(`Ошибка экспорта: ${e instanceof Error ? e.message : String(e)}`); }
+  }
+
+  function onDelete(entry: LessonEntry) {
+    removeExternalLesson(entry.id);
+    setLessons(getAllLessons());
+    setStatus(`Урок «${entry.title}» убран из списка.`);
   }
 
   return (
@@ -54,7 +65,7 @@ export function CatalogScreen({ profile, onRun, onGenerate, onProgress, onSettin
           <div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>Здравствуйте, {profile.name}</div>
             <h1 style={{ fontSize: 26, fontWeight: 800, background: 'linear-gradient(90deg,#22d3ee,#a78bfa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-              {isTeacher ? 'Каталог · учитель' : 'Мои уроки'}
+              {isTeacher ? 'Видеоуроки · учитель' : 'Мои видеоуроки'}
             </h1>
           </div>
           <button onClick={() => { logout(); onLogout(); }} style={ghost}>Выйти</button>
@@ -71,20 +82,33 @@ export function CatalogScreen({ profile, onRun, onGenerate, onProgress, onSettin
 
         {status && <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 10, background: 'rgba(34,211,238,.08)', border: '1px solid rgba(34,211,238,.25)', fontSize: 12, color: '#a5f3fc' }}>{status}</div>}
 
-        {lessons.map((l) => (
-          <div key={`${l.source}-${l.id}`} style={{ padding: 16, background: 'rgba(30,39,73,.6)', border: '1px solid rgba(99,116,168,.3)', borderRadius: 14, marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-            <div onClick={() => { unlockAudio(); onRun(l); }} style={{ flex: 1, cursor: 'pointer', minWidth: 0 }}>
-              <div style={{ fontWeight: 700, fontSize: 15 }}>{l.title}</div>
-              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>
-                {l.subject} · {l.grade} кл. · {l.slidesCount} слайдов · {l.source === 'builtin' ? 'встроенный' : l.source === 'github' ? 'Download/vs25' : 'ИИ'}
+        {lessons.map((l) => {
+          const isVid = isVideoLesson(l.json);
+          return (
+            <div key={`${l.source}-${l.id}`} style={{ padding: 16, background: 'rgba(30,39,73,.6)', border: `1px solid ${isVid ? 'rgba(56,189,248,.45)' : 'rgba(99,116,168,.3)'}`, borderRadius: 14, marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              <div onClick={() => { unlockAudio(); onRun(l); }} style={{ flex: 1, cursor: 'pointer', minWidth: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: 15 }}>{l.title}</div>
+                <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>
+                  {isVid ? `Видеоурок 3D · ${formatTimeMs(l.json.durationMs)} · ` : ''}
+                  {l.subject} · {l.grade} кл. · {isVid ? `${l.slidesCount} реплик` : `${l.slidesCount} сл.`} · единый JSON
+                </div>
               </div>
+              {isTeacher && (
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button onClick={() => void onExport(l)} style={ghostSmall}>В vs25</button>
+                  {l.source === 'github' && <button onClick={() => onDelete(l)} style={ghostSmall}>✕</button>}
+                </div>
+              )}
             </div>
-            {isTeacher && (
-              <button onClick={() => void onExport(l)} style={ghostSmall}>В vs25</button>
-            )}
+          );
+        })}
+
+        {lessons.length === 0 && (
+          <div style={{ padding: 20, borderRadius: 14, border: '1px dashed rgba(99,116,168,.4)', background: 'rgba(15,23,42,.55)', fontSize: 13, color: '#cbd5e1', lineHeight: 1.55 }}>
+            <div style={{ fontWeight: 700, color: '#f8fafc', marginBottom: 4 }}>Уроки по умолчанию удалены — чистый старт</div>
+            Добавьте любой урок одним файлом <code>.json</code> через кнопку «Импорт .json/.zip», подключите папку <code>Download/vs25</code> или запустите скрипт <code>add_momentum_lesson.sh</code> в Termux.
           </div>
-        ))}
-        {lessons.length === 0 && <div style={{ color: '#94a3b8', fontSize: 13 }}>Пока нет уроков.</div>}
+        )}
       </div>
     </div>
   );
