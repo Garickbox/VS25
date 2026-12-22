@@ -32,6 +32,24 @@ export const BoardProblemSchema = z.object({
   steps: z.array(BoardStepSchema).min(2),
 });
 
+export const TrueFalseSchema = z.object({
+  id: z.string(),
+  statement: z.string().min(1),
+  isTrue: z.boolean(),
+  explanation: z.string(),
+  hint: z.string().optional(),
+});
+
+export const VideoNumericTaskSchema = z.object({
+  id: z.string(),
+  question: z.string().min(1),
+  unit: z.string().optional(),
+  answer: z.number(),
+  tolerance: z.number().positive().optional(),
+  hint: z.string().optional(),
+  solution: z.string().optional(),
+});
+
 export const VideoQuizSchema = z.object({
   id: z.string(),
   question: z.string(),
@@ -46,6 +64,14 @@ export const NotebookCueSchema = z.object({
   heading: z.string(),
   body: z.string(),
   tex: z.string().optional(),
+});
+
+export const VideoTableSchema = z.object({
+  title: z.string().optional(),
+  columns: z.array(z.string()).min(2).max(4),
+  rows: z.array(z.array(z.string()).min(1)).min(1).max(14),
+  highlightRow: z.number().int().min(0).optional(),
+  note: z.string().optional(),
 });
 
 export const VideoTelemetrySchema = z.object({
@@ -114,7 +140,13 @@ export const VideoCueSchema = z.object({
   /** Стоп-кадр «Запиши в тетрадь» после озвучки реплики (ждём нажатия ученика). */
   pauseForNote: z.boolean().optional(),
   telemetry: z.array(VideoTelemetrySchema).optional(),
+  /** Таблица в кадре (для работы с табличными данными). */
+  table: VideoTableSchema.optional(),
   quiz: VideoQuizSchema.optional(),
+  /** Контрольное утверждение «верно / неверно». */
+  trueFalse: TrueFalseSchema.optional(),
+  /** Задача с вводом числового ответа (с допуском и разбором). */
+  numeric: VideoNumericTaskSchema.optional(),
 });
 
 export const VideoChapterSchema = z.object({
@@ -146,6 +178,9 @@ export type Weather = (typeof WEATHERS)[number];
 export type VideoFormula = z.infer<typeof VideoFormulaSchema>;
 export type BoardProblem = z.infer<typeof BoardProblemSchema>;
 export type VideoQuiz = z.infer<typeof VideoQuizSchema>;
+export type VideoTrueFalse = z.infer<typeof TrueFalseSchema>;
+export type VideoNumericTask = z.infer<typeof VideoNumericTaskSchema>;
+export type VideoTable = z.infer<typeof VideoTableSchema>;
 export type NotebookCue = z.infer<typeof NotebookCueSchema>;
 export type VideoTelemetry = z.infer<typeof VideoTelemetrySchema>;
 export type VideoCue = z.infer<typeof VideoCueSchema>;

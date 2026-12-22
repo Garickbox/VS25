@@ -263,6 +263,9 @@ ${manifest}
 
 ИНТЕРАКТИВ (встроить в фильм обязательно):
 - 1–2 quiz: {"id":"q1","question":"…","options":["…","…","…"],"correctIndex":0,"explanation":"…","wrongHints":["…"]}
+- 1–2 контрольных утверждения «верно/неверно»: {"id":"tf1","statement":"…","isTrue":true,"explanation":"…","hint":"…"}
+- 1–2 задачи с вводом числового ответа: {"id":"num1","question":"…","unit":"МДж","answer":13.5,"tolerance":0.1,"hint":"…","solution":"…"}
+- 1–2 таблицы в кадре для работы с данными: {"title":"…","columns":["Вещество","c"],"rows":[["Вода","4200"],["Железо","460"]],"highlightRow":0,"note":"…"}
 - 1–2 boardProblem (разбор типовой задачи): {"id":"bp1","title":"…","condition":"…","steps":[{"label":"Дано","text":"…","highlight":"given"},{"label":"Решение","text":"…","tex":"…","highlight":"key"}]} — минимум 2 шага; highlight: normal|given|si|hint|key|warn
 - 1–2 notebook с pauseForNote: true: {"id":"n1","heading":"…","body":"…","tex":"…"}
 - formula (KaTeX) на 2–4 ключевых репликах: {"tex":"…","caption":"…"}

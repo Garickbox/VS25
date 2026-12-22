@@ -84,12 +84,33 @@ describe('Флагманский интерактивный фильм-урок 
     const notes = lesson.cues.filter((c) => c.notebook && c.pauseForNote);
     const formulas = lesson.cues.filter((c) => c.formula);
     const telemetry = lesson.cues.filter((c) => (c.telemetry?.length ?? 0) > 0);
+    const trueFalse = lesson.cues.filter((c) => c.trueFalse);
+    const numeric = lesson.cues.filter((c) => c.numeric);
+    const tables = lesson.cues.filter((c) => c.table);
 
     expect(quizzes.length).toBeGreaterThanOrEqual(8);
     expect(boards.length).toBeGreaterThanOrEqual(5);
     expect(notes.length).toBeGreaterThanOrEqual(5);
+    expect(trueFalse.length).toBeGreaterThanOrEqual(4);
+    expect(numeric.length).toBeGreaterThanOrEqual(4);
+    expect(tables.length).toBeGreaterThanOrEqual(2);
     expect(formulas.length).toBeGreaterThanOrEqual(10);
     expect(telemetry.length).toBeGreaterThanOrEqual(35);
+
+    for (const c of trueFalse) {
+      expect(c.trueFalse!.statement.length).toBeGreaterThan(8);
+      expect(c.trueFalse!.explanation.length).toBeGreaterThan(8);
+      expect(typeof c.trueFalse!.isTrue).toBe('boolean');
+    }
+    for (const c of numeric) {
+      expect(Number.isFinite(c.numeric!.answer)).toBe(true);
+      expect(c.numeric!.question.length).toBeGreaterThan(8);
+    }
+    for (const c of tables) {
+      expect(c.table!.columns.length).toBeGreaterThanOrEqual(2);
+      expect(c.table!.rows.length).toBeGreaterThanOrEqual(3);
+      expect(c.table!.rows.every((r) => r.length >= 2)).toBe(true);
+    }
 
     for (const q of quizzes) {
       expect(q.quiz!.correctIndex).toBeGreaterThanOrEqual(0);
@@ -103,10 +124,10 @@ describe('Флагманский интерактивный фильм-урок 
     // Интерактив распределён по разным репликам, а не свален в одну.
     const interactiveCueIds = new Set(
       lesson.cues
-        .filter((c) => c.quiz || c.boardProblem || c.notebook)
+        .filter((c) => c.quiz || c.boardProblem || c.notebook || c.trueFalse || c.numeric)
         .map((c) => c.id),
     );
-    expect(interactiveCueIds.size).toBeGreaterThanOrEqual(20);
+    expect(interactiveCueIds.size).toBeGreaterThanOrEqual(25);
   });
 
   it('ставит постановочные сцены: реквизит, эффекты и планы камеры (не выставка моделей)', () => {

@@ -11,6 +11,10 @@ export interface Attempt {
   scorePct?: number;
   quizTotal?: number;
   quizCorrect?: number;
+  tfTotal?: number;
+  tfCorrect?: number;
+  numericTotal?: number;
+  numericCorrect?: number;
   boardsDone?: number;
   boardsTotal?: number;
   notesDone?: number;

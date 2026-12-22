@@ -22,7 +22,8 @@
 - `src/engine/video/videoSchema.ts` — источник истины для `vs25-video-v1`: `Fx3dSceneId = 'glb'`, `VideoAssetSchema { id, title?, url?, section?, scale?, yGroundOffset?, position? }`, `VideoCueSchema { id, startMs, endMs, speaker, text, scene:'glb', assetId?, props?, effect?, cameraPreset?, fxFrom?, fxTo?, formula?, boardProblem?, notebook?, pauseForNote?, telemetry?, quiz? }`, `estimateSpeechMs(text)` (`max(3200, round(words * 465))`).
 - `src/engine/video/videoScenes.ts` — реестр сцены `glb` (`VIDEO_SCENES`, `buildSceneGuidePrompt`), без встроенных сцен.
 - `src/engine/video/videoClock.ts` — таймлайн, главы, маркеры (`quiz`, `problem`, `notebook`), `sliceCueAtTime`, `computeFxPhase`.
-- `src/engine/video/interactivityScore.ts` — автооценка интерактива (тесты ×3, задачи у доски ×1, конспекты ×1) → `scorePct`, детализация в `progress.ts`, автоматическая оценка 2–5 в `App.tsx`.
+- `src/engine/video/interactivityScore.ts` — автооценка интерактива (тесты ×3, числовые задачи ×3, верно/неверно ×2, задачи у доски ×1, конспекты ×1) → `scorePct`, детализация в `progress.ts`, автоматическая оценка 2–5 в `App.tsx`.
+- `src/services/sfx.ts` — минимальный процедурный звук (Web Audio): мел по доске `playChalk`, карандаш `playPencil`.
 - `src/engine/video/MoviePlayer.tsx` — проигрыватель: двухголосый TTS, субтитры, задачи у доски, конспект с `pauseForNote`, квизы, перемотка. Передаёт в `VideoStage3D` только `asset` (по `cue.assetId`) и `phaseRef`.
 - `src/engine/video/fx3d/VideoStage3D.tsx` — WebGL-обвязка: Zero-Glare, облёт камеры; монтирует `glbScene`.
 - `src/engine/video/fx3d/glbScene.ts` — единственная сцена: герой + реквизит (`props`), автоцентрирование/масштаб по bounding box (герой `3.2 / maxDim`, реквизит `2.0 / maxDim`), `spin`/`bob`, процедурные эффекты (`steam`/`embers`/`sparks`/`cold`/`heat`), планы камеры (`orbit`/`wide`/`closeup`/`low`/`top`), **живой фон** (`timeOfDay`, `weather`: небо, солнце/луна, звёзды, облака, лес, туман, снег/дождь) и **события** (`actions`: move/rotate/scale/pulse/glow/shake по цели hero/prop-N/all), `resolveModelSource(asset.id, asset.url)`, `dispose()`.
@@ -34,7 +35,7 @@
 - `src/services/folderPackService.ts` — импорт папок и сканирование локальных `.glb` (`registerLocalScan`).
 - `scripts/download-lesson-models.mjs` — скачивает `assets[]` урока в `Download/vs25/models/<id>.glb` (проверяет сигнатуру `glTF`, поддерживает `--dry-run`, `--force`).
 - `scripts/inspect-glb.mjs` — инспектор GLB по URL/файлу: меши, материалы, анимации, вершины/треугольники, габариты (полезно изучить модель до включения в урок).
-- `public/lessons/heat-capacity-8kl.json` — флагманский 30-минутный урок «Удельная теплоёмкость» (8 класс, Перышкин): только `glb`, 19 облачных моделей, 11 квизов, 9 задач у доски, 7 конспектов.
+- `public/lessons/heat-capacity-8kl.json` — флагманский 30-минутный урок «Удельная теплоёмкость» (8 класс, Перышкин): только `glb`, 19 облачных моделей, 11 квизов, 5 верно/неверно, 5 числовых задач, 9 задач у доски, 7 конспектов, 2 таблицы, 125 событий-взаимодействий. Вшит в `src/lessons/index.ts` (`LESSON_REGISTRY`, source `builtin`).
 
 ## 4. Как правильно создавать новые видеоуроки (`vs25-video-v1`)
 - Перед вставкой URL в `lesson.assets[]` убедиться, что ссылка отвечает HTTP `200`/`206`, заголовок — реальный `glTF` (`b'glTF'`), и есть `Access-Control-Allow-Origin: *`.

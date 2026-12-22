@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Pause, Play, RotateCcw, RotateCw, Subtitles, Volume2, X } from 'lucide-react';
 import { ttsService } from '../../services/ttsService';
+import { playChalk, playPencil } from '../../services/sfx';
 import { loadSystemVoicePref, loadTtsSettings, resolveVoiceForSpeaker, saveTtsSettings } from '../../services/settings';
 import type { VideoAsset, VideoLesson } from './videoSchema';
 import {
@@ -20,8 +21,9 @@ import { SubtitleAndHud } from './overlays/SubtitleAndHud';
 import { CinemaHud } from './overlays/CinemaHud';
 import { BoardProblemOverlay } from './overlays/BoardProblemOverlay';
 import { NotebookDrawer } from './overlays/NotebookDrawer';
+import { TableOverlay } from './overlays/TableOverlay';
 import { NotebookPauseOverlay } from './overlays/NotebookPauseOverlay';
-import { QuizPauseOverlay } from './overlays/InteractiveLabAndQuiz';
+import { NumericAnswerOverlay, QuizPauseOverlay, TrueFalseOverlay } from './overlays/InteractiveLabAndQuiz';
 
 interface MoviePlayerProps {
   lesson: VideoLesson;
@@ -39,8 +41,12 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
   const [letterbox, setLetterbox] = useState(true);
   const [notebookOpen, setNotebookOpen] = useState(false);
   const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
+  const [activeTFId, setActiveTFId] = useState<string | null>(null);
+  const [activeNumericId, setActiveNumericId] = useState<string | null>(null);
   const [notePauseCueId, setNotePauseCueId] = useState<string | null>(null);
   const [answeredQuizzes, setAnsweredQuizzes] = useState<Record<string, boolean>>({});
+  const [answeredTF, setAnsweredTF] = useState<Record<string, boolean>>({});
+  const [answeredNumeric, setAnsweredNumeric] = useState<Record<string, boolean>>({});
   const [seenNotes, setSeenNotes] = useState<Record<string, boolean>>({});
   const [seenBoards, setSeenBoards] = useState<Record<string, boolean>>({});
   const [activeWordIdx, setActiveWordIdx] = useState(0);
@@ -59,6 +65,7 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
   const genIdRef = useRef(1);
   const speedRef = useRef(speed);
   const lastCueIdxRef = useRef(-1);
+  const boardSoundRef = useRef<Set<string>>(new Set());
   const cameraHandleRef = useRef<CameraRigHandle | null>(null);
 
   useEffect(() => { speedRef.current = speed; }, [speed]);
@@ -79,6 +86,10 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
   // Автоучёт интерактива: просмотренная задача у доски засчитывается сразу.
   useEffect(() => {
     if (!cue.boardProblem) return;
+    if (!boardSoundRef.current.has(cue.id)) {
+      boardSoundRef.current.add(cue.id);
+      playChalk();
+    }
     setSeenBoards((prev) => (prev[cue.id] ? prev : { ...prev, [cue.id]: true }));
   }, [cue]);
 
@@ -130,6 +141,7 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
       if (res.status === 'cancelled') return;
 
       if (c.pauseForNote && c.notebook && !seenNotes[c.id]) {
+        playPencil();
         setPlaying(false);
         setNotePauseCueId(c.id);
         setSeenNotes((prev) => ({ ...prev, [c.id]: true }));
@@ -140,6 +152,16 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
         setActiveQuizId(c.quiz.id);
         return;
       }
+      if (c.trueFalse && !answeredTF[c.trueFalse.id]) {
+        setPlaying(false);
+        setActiveTFId(c.trueFalse.id);
+        return;
+      }
+      if (c.numeric && !answeredNumeric[c.numeric.id]) {
+        setPlaying(false);
+        setActiveNumericId(c.numeric.id);
+        return;
+      }
 
       if (idx + 1 < lesson.cues.length) {
         playFromTime(lesson.cues[idx + 1].startMs);
@@ -148,11 +170,11 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
         timeMsRef.current = lesson.durationMs;
         setTimeMs(lesson.durationMs);
         // Автооценка за интерактив: тесты (вес 3), задачи у доски (1), конспекты-паузы (1).
-        const stats = computeInteractivityScore(lesson, answeredQuizzes, seenBoards, seenNotes);
+        const stats = computeInteractivityScore(lesson, answeredQuizzes, seenBoards, seenNotes, answeredTF, answeredNumeric);
         onFinish?.(stats.scorePct, stats.interactiveDone, stats.interactiveTotal, stats);
       }
     });
-  }, [lesson, syncVisualRefs, answeredQuizzes, seenNotes, seenBoards, onFinish]);
+  }, [lesson, syncVisualRefs, answeredQuizzes, answeredTF, answeredNumeric, seenNotes, seenBoards, onFinish]);
 
   useEffect(() => {
     if (!playing || scrubbingRef.current) return;
@@ -231,6 +253,8 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
 
   const localProg = Math.min(1, Math.max(0, (timeMs - cue.startMs) / Math.max(1, cue.endMs - cue.startMs)));
   const activeQuiz = activeQuizId ? lesson.cues.find((c) => c.quiz?.id === activeQuizId)?.quiz ?? null : null;
+  const activeTF = activeTFId ? lesson.cues.find((c) => c.trueFalse?.id === activeTFId)?.trueFalse ?? null : null;
+  const activeNumeric = activeNumericId ? lesson.cues.find((c) => c.numeric?.id === activeNumericId)?.numeric ?? null : null;
   const notePauseCue = notePauseCueId ? lesson.cues.find((c) => c.id === notePauseCueId) ?? null : null;
 
   // Постановка кадра: герой + реквизит из облачных моделей урока, эффект и план камеры.
@@ -302,6 +326,7 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
       </div>
 
       {cue.boardProblem && <BoardProblemOverlay problem={cue.boardProblem} localProgress={localProg} />}
+      {cue.table && <TableOverlay table={cue.table} />}
       <SubtitleAndHud cue={cue} activeWordIndex={activeWordIdx} chapterTitle={chapter.title} showSubtitles={showSubs} />
 
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: letterbox ? 12 : 0, zIndex: 25, padding: '10px 16px 10px', background: 'linear-gradient(0deg, rgba(4,7,20,0.96) 65%, transparent)' }}>
@@ -376,6 +401,28 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
           onAnswer={(correct) => {
             setAnsweredQuizzes((p) => ({ ...p, [activeQuiz.id]: correct }));
             setActiveQuizId(null);
+            setPlaying(true);
+            playFromTime(Math.min(lesson.durationMs - 200, cue.endMs));
+          }}
+        />
+      )}
+      {activeTF && (
+        <TrueFalseOverlay
+          task={activeTF}
+          onAnswer={(correct) => {
+            setAnsweredTF((p) => ({ ...p, [activeTF.id]: correct }));
+            setActiveTFId(null);
+            setPlaying(true);
+            playFromTime(Math.min(lesson.durationMs - 200, cue.endMs));
+          }}
+        />
+      )}
+      {activeNumeric && (
+        <NumericAnswerOverlay
+          task={activeNumeric}
+          onAnswer={(correct) => {
+            setAnsweredNumeric((p) => ({ ...p, [activeNumeric.id]: correct }));
+            setActiveNumericId(null);
             setPlaying(true);
             playFromTime(Math.min(lesson.durationMs - 200, cue.endMs));
           }}

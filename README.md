@@ -63,6 +63,10 @@
 | `notebook: { id, heading, body, tex? }` + `pauseForNote: true` | Стоп-кадр «Запиши в тетрадь» с ожиданием ученика. |
 | `formula: { tex, caption? }` | KaTeX-формула на HUD (если нет `boardProblem`). |
 | `telemetry: [{ label, value, unit? }]` | Карточки величин (до 4 на реплику). |
+| `trueFalse: { id, statement, isTrue, explanation, hint? }` | Контрольное утверждение «верно/неверно» с объяснением. |
+| `numeric: { id, question, unit?, answer, tolerance?, hint?, solution? }` | Задача с вводом числового ответа (допуск, подсказка, разбор). |
+| `table: { title?, columns, rows, highlightRow?, note? }` | Таблица в кадре: строки кликабельны — работа с табличными данными. |
+| `actions` / `timeOfDay` / `weather` | События-взаимодействия и атмосфера (см. выше). |
 | `props: [{ assetId, position?, rotation?, scale?, spin?, bob? }]` | Реквизит сцены: до 5 внешних моделей рядом с героем. |
 | `effect: 'steam' \| 'embers' \| 'sparks' \| 'cold' \| 'heat' \| 'none'` | Процедурный эффект сцены. |
 | `cameraPreset: 'orbit' \| 'wide' \| 'closeup' \| 'low' \| 'top'` | Монтажный план камеры. |
@@ -110,7 +114,12 @@ node scripts/download-lesson-models.mjs <lesson.json> [папка] [--force] [--
 
 ### 6.1. Автооценка за интерактив
 
-После просмотра видеоурока `MoviePlayer` сам считает результат (`src/engine/video/interactivityScore.ts`): тесты — вес 3, просмотренные задачи у доски — 1, конспекты с паузой — 1. `scorePct` и детализация (сколько тестов верно, сколько досок/конспектов пройдено) сохраняются в попытке (`progress.ts`), оценка 2–5 ставится автоматически в `App.tsx`, отображается в журнале `ProgressScreen` и уходит в PocketBase (`journalSyncService.ts`). Учитель по-прежнему может переставить оценку вручную.
+После просмотра видеоурока `MoviePlayer` сам считает результат (`src/engine/video/interactivityScore.ts`): тесты — вес 3, числовые задачи — 3, «верно/неверно» — 2, просмотренные задачи у доски — 1, конспекты с паузой — 1. `scorePct` и детализация (тесты, верно/неверно, задачи-ввод, доска, конспекты) сохраняются в попытке (`progress.ts`), оценка 2–5 ставится автоматически в `App.tsx`, отображается в журнале `ProgressScreen` и уходит в PocketBase (`journalSyncService.ts`). Учитель по-прежнему может переставить оценку вручную.
+
+### 6.2. Звуки и встроенный урок
+
+- Минимальные процедурные звуки (`src/services/sfx.ts`, Web Audio без файлов): мел по доске при появлении задачи у доски, карандаш по бумаге при паузе «запиши в тетрадь».
+- Флагманский урок «Удельная теплоёмкость» вшит в приложение (`src/lessons/index.ts` → `LESSON_REGISTRY`), его JSON лежит в `public/lessons/heat-capacity-8kl.json`; 3D-модели по-прежнему облачные из `assets[]` (или локальный кэш). Внешние/сгенерированные уроки с тем же `id` перекрывают встроенный.
 
 ### 7. TTS
 

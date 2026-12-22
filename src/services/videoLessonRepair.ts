@@ -520,6 +520,76 @@ export function sanitizeVideoDraft(raw: unknown, p: VideoRepairParams): VideoRep
       }
     }
 
+    if (isObj(c.trueFalse)) {
+      const statement = text(c.trueFalse.statement);
+      if (statement && typeof c.trueFalse.isTrue === 'boolean') {
+        const tf: Record<string, unknown> = {
+          id: text(c.trueFalse.id) || `tf-${cueId}`,
+          statement,
+          isTrue: c.trueFalse.isTrue,
+          explanation: text(c.trueFalse.explanation),
+        };
+        const hint = text(c.trueFalse.hint);
+        if (hint) tf.hint = hint;
+        cue.trueFalse = tf;
+      } else {
+        repairs.push(`${label}: trueFalse отброшен (нет statement/isTrue)`);
+      }
+    }
+
+    if (isObj(c.numeric)) {
+      const question = text(c.numeric.question);
+      const answer = num(c.numeric.answer);
+      if (question && answer !== undefined) {
+        const nt: Record<string, unknown> = {
+          id: text(c.numeric.id) || `num-${cueId}`,
+          question,
+          answer,
+        };
+        const unit = text(c.numeric.unit);
+        if (unit) nt.unit = unit;
+        const tol = num(c.numeric.tolerance);
+        if (tol !== undefined && tol > 0) nt.tolerance = tol;
+        const hint = text(c.numeric.hint);
+        if (hint) nt.hint = hint;
+        const solution = text(c.numeric.solution);
+        if (solution) nt.solution = solution;
+        cue.numeric = nt;
+      } else {
+        repairs.push(`${label}: numeric отброшен (нет question/answer)`);
+      }
+    }
+
+    if (isObj(c.table)) {
+      const columns = (Array.isArray(c.table.columns) ? c.table.columns : []).map(text).filter(Boolean).slice(0, 4);
+      const rowsRaw = Array.isArray(c.table.rows) ? c.table.rows : [];
+      const rows: string[][] = [];
+      if (columns.length >= 2) {
+        for (const rawRow of rowsRaw.slice(0, 14)) {
+          if (!Array.isArray(rawRow)) continue;
+          const row = rawRow.slice(0, columns.length).map(text);
+          while (row.length < columns.length) row.push('');
+          if (row.some(Boolean)) rows.push(row);
+        }
+      }
+      if (columns.length >= 2 && rows.length > 0) {
+        const table: Record<string, unknown> = { columns, rows };
+        const title = text(c.table.title);
+        if (title) table.title = title;
+        const note = text(c.table.note);
+        if (note) table.note = note;
+        const hr = num(c.table.highlightRow);
+        if (hr !== undefined) {
+          const idx = Math.min(rows.length - 1, Math.max(0, Math.trunc(hr)));
+          if (idx !== Math.trunc(hr)) repairs.push(`${label}: highlightRow исправлен (${hr} → ${idx})`);
+          table.highlightRow = idx;
+        }
+        cue.table = table;
+      } else if (columns.length || rowsRaw.length) {
+        repairs.push(`${label}: table отброшена (нужны ≥2 столбца и строки)`);
+      }
+    }
+
     let notebook: Record<string, unknown> | undefined;
     if (isObj(c.notebook)) {
       const heading = text(c.notebook.heading);

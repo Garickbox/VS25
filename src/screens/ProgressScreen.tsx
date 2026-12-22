@@ -60,7 +60,7 @@ export function ProgressScreen({ profile, onBack }: { profile: Profile; onBack: 
                   </div>
                   {a.scorePct !== undefined && (
                     <div style={{ fontSize: 12, color: '#7dd3fc', marginTop: 3 }}>
-                      Результат: {a.scorePct}%{a.quizTotal ? ` · тесты ${a.quizCorrect ?? 0}/${a.quizTotal}` : ''}{a.boardsTotal ? ` · задачи ${a.boardsDone ?? 0}/${a.boardsTotal}` : ''}{a.notesTotal ? ` · конспекты ${a.notesDone ?? 0}/${a.notesTotal}` : ''}
+                      Результат: {a.scorePct}%{a.quizTotal ? ` · тесты ${a.quizCorrect ?? 0}/${a.quizTotal}` : ''}{a.tfTotal ? ` · верно/неверно ${a.tfCorrect ?? 0}/${a.tfTotal}` : ''}{a.numericTotal ? ` · задачи-ввод ${a.numericCorrect ?? 0}/${a.numericTotal}` : ''}{a.boardsTotal ? ` · доска ${a.boardsDone ?? 0}/${a.boardsTotal}` : ''}{a.notesTotal ? ` · конспекты ${a.notesDone ?? 0}/${a.notesTotal}` : ''}
                     </div>
                   )}
                 </div>
