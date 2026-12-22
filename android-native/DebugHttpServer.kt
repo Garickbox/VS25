@@ -1,9 +1,9 @@
 package ru.vs25.school
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import fi.iki.elonen.NanoHTTPD
 import java.io.File
-import ru.vs25.school.BuildConfig
 
 class DebugHttpServer(
     private val context: Context,
@@ -56,7 +56,10 @@ class DebugHttpServer(
     private fun esc(s: String): String = s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "").replace("\t", " ")
 
     companion object {
-        fun start(context: Context, onCommand: (Map<String, String>) -> String): DebugHttpServer? = if (!BuildConfig.DEBUG) {
+        private fun isDebuggable(context: Context): Boolean =
+            (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+        fun start(context: Context, onCommand: (Map<String, String>) -> String): DebugHttpServer? = if (!isDebuggable(context)) {
             null
         } else try {
             val s = DebugHttpServer(context, onCommand = onCommand)
