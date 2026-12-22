@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Pause, Play, RotateCcw, RotateCw, Subtitles, Volume2, X } from 'lucide-react';
 import { ttsService } from '../../services/ttsService';
 import { loadSystemVoicePref, loadTtsSettings, resolveVoiceForSpeaker, saveTtsSettings } from '../../services/settings';
-import type { VideoLesson } from './videoSchema';
+import type { VideoAsset, VideoLesson } from './videoSchema';
 import {
   collectTimelineMarkers,
   computeFxPhase,
@@ -13,6 +13,7 @@ import {
   sliceCueAtTime,
 } from './videoClock';
 import { VideoStage3D } from './fx3d/VideoStage3D';
+import type { StagePropSpec, StageSpec } from './fx3d/glbScene';
 import type { CameraHudState, CameraRigHandle } from './fx3d/cameraRig';
 import { SubtitleAndHud } from './overlays/SubtitleAndHud';
 import { CinemaHud } from './overlays/CinemaHud';
@@ -223,13 +224,37 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
   const localProg = Math.min(1, Math.max(0, (timeMs - cue.startMs) / Math.max(1, cue.endMs - cue.startMs)));
   const activeQuiz = activeQuizId ? lesson.cues.find((c) => c.quiz?.id === activeQuizId)?.quiz ?? null : null;
   const notePauseCue = notePauseCueId ? lesson.cues.find((c) => c.id === notePauseCueId) ?? null : null;
+
+  // Постановка кадра: герой + реквизит из облачных моделей урока, эффект и план камеры.
+  const stage = useMemo<StageSpec>(() => {
+    const findAsset = (id?: string): VideoAsset | null => {
+      if (!id) return null;
+      return lesson.assets?.find((a) => a.id === id) ?? { id };
+    };
+    const hero = cue.assetId ? findAsset(cue.assetId) : lesson.assets?.[0] ?? null;
+    const props = (cue.props ?? [])
+      .map((p): StagePropSpec | null => {
+        const asset = findAsset(p.assetId);
+        if (!asset) return null;
+        return {
+          asset,
+          position: p.position ? Array.from(p.position as number[]) : undefined,
+          rotation: p.rotation ? Array.from(p.rotation as number[]) : undefined,
+          scale: p.scale,
+          spin: p.spin,
+          bob: p.bob,
+        };
+      })
+      .filter((p): p is StagePropSpec => p !== null);
+    return { hero, props, effect: cue.effect, cameraPreset: cue.cameraPreset };
+  }, [cue, lesson.assets]);
   const allNoteCues = useMemo(() => lesson.cues.filter((c) => c.notebook), [lesson]);
   const notePauseIdx = notePauseCue ? allNoteCues.findIndex((c) => c.id === notePauseCue.id) + 1 : 0;
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#040714', color: '#f8fafc', overflow: 'hidden', userSelect: 'none' }}>
       <VideoStage3D
-        asset={cue.assetId ? lesson.assets?.find((a) => a.id === cue.assetId) ?? { id: cue.assetId } : lesson.assets?.[0] ?? null}
+        stage={stage}
         phaseRef={phaseRef}
         cameraHandleRef={cameraHandleRef}
         onHudState={setCamHud}

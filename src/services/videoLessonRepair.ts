@@ -1,4 +1,6 @@
 import {
+  CAMERA_PRESETS,
+  CUE_EFFECTS,
   estimateSpeechMs,
   validateVideoLesson,
   type VideoAsset,
@@ -50,6 +52,15 @@ function num(v: unknown): number | undefined {
 
 function clamp01(v: number): number {
   return Math.min(1, Math.max(0, v));
+}
+
+function tuple3(v: unknown): [number, number, number] | undefined {
+  if (!Array.isArray(v) || v.length !== 3) return undefined;
+  const a = num(v[0]);
+  const b = num(v[1]);
+  const c = num(v[2]);
+  if (a === undefined || b === undefined || c === undefined) return undefined;
+  return [a, b, c];
 }
 
 function slugId(v: string): string {
@@ -328,6 +339,42 @@ export function sanitizeVideoDraft(raw: unknown, p: VideoRepairParams): VideoRep
     }
     if (assetId) usedAssetIds.add(assetId);
 
+    // Реквизит сцены: ещё 1–5 внешних моделей из assets[] (постановка кадра).
+    const props: Array<Record<string, unknown>> = [];
+    if (Array.isArray(c.props)) {
+      for (const rawProp of c.props) {
+        if (!isObj(rawProp) || props.length >= 5) continue;
+        const pid = text(rawProp.assetId);
+        const resolved = pid
+          ? assets.find((a) => a.id === pid || a.id.toLowerCase() === pid.toLowerCase())
+          : undefined;
+        if (!resolved) {
+          if (pid) repairs.push(`${label}: реквизит «${pid}» не найден в assets — убран`);
+          continue;
+        }
+        const prop: Record<string, unknown> = { assetId: resolved.id };
+        const pos = tuple3(rawProp.position);
+        if (pos) prop.position = pos;
+        const rot = tuple3(rawProp.rotation);
+        if (rot) prop.rotation = rot;
+        const sc = num(rawProp.scale);
+        if (sc !== undefined && sc > 0) prop.scale = sc;
+        const spin = num(rawProp.spin);
+        if (spin !== undefined) prop.spin = spin;
+        const bob = num(rawProp.bob);
+        if (bob !== undefined) prop.bob = bob;
+        props.push(prop);
+        usedAssetIds.add(resolved.id);
+      }
+    }
+
+    const effectRaw = text(c.effect);
+    const effect = (CUE_EFFECTS as readonly string[]).includes(effectRaw) ? effectRaw : undefined;
+    if (effectRaw && !effect) repairs.push(`${label}: эффект «${effectRaw}» недопустим — убран`);
+    const presetRaw = text(c.cameraPreset);
+    const cameraPreset = (CAMERA_PRESETS as readonly string[]).includes(presetRaw) ? presetRaw : undefined;
+    if (presetRaw && !cameraPreset) repairs.push(`${label}: план камеры «${presetRaw}» недопустим — убран`);
+
     const cue: Record<string, unknown> = {
       id: cueId,
       startMs,
@@ -337,6 +384,9 @@ export function sanitizeVideoDraft(raw: unknown, p: VideoRepairParams): VideoRep
       scene,
     };
     if (assetId) cue.assetId = assetId;
+    if (props.length > 0) cue.props = props;
+    if (effect) cue.effect = effect;
+    if (cameraPreset) cue.cameraPreset = cameraPreset;
 
     const fxFrom = num(c.fxFrom);
     const fxTo = num(c.fxTo);

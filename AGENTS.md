@@ -6,7 +6,7 @@
 **VS25** — офлайн-first Android-приложение (React 19 + TypeScript + Vite 8 + Capacitor 6 + Three.js 0.188 + Zod 4 + Vitest 5) для воспроизведения и генерации интерактивных 3D-видеоуроков на русском языке.
 
 ## 2. Жёсткие правила (не нарушать)
-1. **Ноль встроенных сцен и вшитых моделей.** В приложении нет встроенных 3D-сцен (`sound`, `ohm`, `rocket`, `collision`, `field` удалены) и нет захардкоженных URL моделей. Единственная сцена — **`glb`** (`Fx3dSceneId = 'glb'`), которая берёт внешнюю `.glb`-модель из `lesson.assets[]` (облачный URL из каталога Mint/VS25-assets или локальный кэш `Download/vs25/models/<id>.glb`). Не вшивать `.glb` / тяжёлые медиа в APK и в `public/`.
+1. **Ноль встроенных сцен и вшитых моделей.** В приложении нет встроенных 3D-сцен (`sound`, `ohm`, `rocket`, `collision`, `field` удалены) и нет захардкоженных URL моделей. Единственная сцена — **`glb`** (`Fx3dSceneId = 'glb'`): постановочная сцена из героя (`assetId`) и реквизита (`props`, до 5 внешних моделей), с процедурными эффектами (`effect`) и планами камеры (`cameraPreset`). Все модели — внешние `.glb` из `lesson.assets[]` (облачный URL из каталога Mint/VS25-assets или локальный кэш `Download/vs25/models/<id>.glb`). Не вшивать `.glb` / тяжёлые медиа в APK и в `public/`.
 2. **Анти-засвет (Zero-Glare) для `glb`:**
    - В `VideoStage3D.tsx` рендерить напрямую (`renderer.render(scene, camera)`) **без** `EffectComposer`/`UnrealBloomPass`; `renderer.toneMappingExposure = 0.90`, `scene.environmentIntensity = 0.34`.
    - В `glbScene.ts` сбрасывать `envMapIntensity = 0.28`, держать `roughness >= 0.48` (если нет `roughnessMap`), `metalness <= 0.45`, эмиссию приглушать.
@@ -19,12 +19,12 @@
 8. **Формат `vs25-video-v1`:** `scene` только `'glb'`; у glb-реплики обязателен `assetId` из `assets[]`; модели — только облачные `https://` из паспортов каталога (или локальный кэш). Удалённые поля встроенных сцен (`fxVariant`, `ohmTriangle`, `pauseForLab`, `labId`) в схеме отсутствуют.
 
 ## 3. Карта ключевых файлов
-- `src/engine/video/videoSchema.ts` — источник истины для `vs25-video-v1`: `Fx3dSceneId = 'glb'`, `VideoAssetSchema { id, title?, url?, section?, scale?, yGroundOffset?, position? }`, `VideoCueSchema { id, startMs, endMs, speaker, text, scene:'glb', assetId?, fxFrom?, fxTo?, formula?, boardProblem?, notebook?, pauseForNote?, telemetry?, quiz? }`, `estimateSpeechMs(text)` (`max(3200, round(words * 465))`).
+- `src/engine/video/videoSchema.ts` — источник истины для `vs25-video-v1`: `Fx3dSceneId = 'glb'`, `VideoAssetSchema { id, title?, url?, section?, scale?, yGroundOffset?, position? }`, `VideoCueSchema { id, startMs, endMs, speaker, text, scene:'glb', assetId?, props?, effect?, cameraPreset?, fxFrom?, fxTo?, formula?, boardProblem?, notebook?, pauseForNote?, telemetry?, quiz? }`, `estimateSpeechMs(text)` (`max(3200, round(words * 465))`).
 - `src/engine/video/videoScenes.ts` — реестр сцены `glb` (`VIDEO_SCENES`, `buildSceneGuidePrompt`), без встроенных сцен.
 - `src/engine/video/videoClock.ts` — таймлайн, главы, маркеры (`quiz`, `problem`, `notebook`), `sliceCueAtTime`, `computeFxPhase`.
 - `src/engine/video/MoviePlayer.tsx` — проигрыватель: двухголосый TTS, субтитры, задачи у доски, конспект с `pauseForNote`, квизы, перемотка. Передаёт в `VideoStage3D` только `asset` (по `cue.assetId`) и `phaseRef`.
 - `src/engine/video/fx3d/VideoStage3D.tsx` — WebGL-обвязка: Zero-Glare, облёт камеры; монтирует `glbScene`.
-- `src/engine/video/fx3d/glbScene.ts` — единственная сцена: автоцентрирование/масштаб по bounding box (`3.6 / maxDim`), `resolveModelSource(asset.id, asset.url)`, `dispose()`.
+- `src/engine/video/fx3d/glbScene.ts` — единственная сцена: герой + реквизит (`props`), автоцентрирование/масштаб по bounding box (герой `3.2 / maxDim`, реквизит `2.0 / maxDim`), `spin`/`bob`, процедурные эффекты (`steam`/`embers`/`sparks`/`cold`/`heat`), планы камеры (`orbit`/`wide`/`closeup`/`low`/`top`), `resolveModelSource(asset.id, asset.url)`, `dispose()`.
 - `src/engine/video/fx3d/cameraRig.ts` — `ShotSpec`, жесты, авто/свободная камера, зум; порог `freeDist >= 1.6`.
 - `src/engine/video/overlays/` — `BoardProblemOverlay`, `NotebookPauseOverlay`, `NotebookDrawer`, `SubtitleAndHud`, `CinemaHud`, `QuizPauseOverlay` (`InteractiveLabAndQuiz.tsx`).
 - `src/services/assetCatalogService.ts` — индекс, `resolveModelSource(id, fallbackUrl)` (локальный кэш → `lesson.assets[].url` → индекс; `inFlightCache` дедуплицирует параллельные загрузки), `buildAssetManifestPrompt()` (до 24 паспортов + гид по сцене `glb`), `syncRemoteAssetIndex` (Mint CC0).
@@ -40,6 +40,7 @@
 - Выстраивать `startMs` / `endMs` строго последовательно без перекрытий, используя `estimateSpeechMs(text)`.
 - Каждую главу в `chapters[]` начинать с реального `startMs` соответствующей реплики, `scene` главы — `'glb'`.
 - У каждой реплики: `scene: "glb"`, `assetId` из `assets[]`, `fxFrom`/`fxTo` (0..1) для движения камеры; минимум 6–8 разных моделей за урок.
+- **Это должен быть фильм, а не выставка моделей:** в кадре ставь героя + 1–3 реквизита (`props` с `position`/`scale`/`spin`/`bob`) из тех же `assets[]`, добавляй `effect` (пар/искры/холод/нагрев) и чередуй `cameraPreset` (wide/closeup/low/top/orbit). Каждый реквизит тоже входит в `assets[]`.
 - Чередовать `speaker: "teacher"` и `"student"`, добавлять KaTeX `formula`, `telemetry`, `notebook` + `pauseForNote`, `boardProblem` (пошаговое решение, ≥2 шагов, с `tex`) и `quiz` (проверка понимания, `correctIndex` в диапазоне).
 - После создания урока: `npx vitest run` (тест валидирует Zod-схемой) и `node scripts/download-lesson-models.mjs --dry-run`.
 

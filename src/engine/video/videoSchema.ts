@@ -56,6 +56,21 @@ export const VideoTelemetrySchema = z.object({
 
 const SceneIdSchema = z.enum(['glb']);
 
+export const CUE_EFFECTS = ['none', 'steam', 'embers', 'sparks', 'cold', 'heat'] as const;
+export const CAMERA_PRESETS = ['orbit', 'wide', 'closeup', 'low', 'top'] as const;
+
+/** Дополнительный реквизит сцены — внешняя модель из lesson.assets[] с позицией на сцене. */
+export const VideoPropSchema = z.object({
+  assetId: z.string().min(1),
+  position: z.tuple([z.number(), z.number(), z.number()]).optional(),
+  rotation: z.tuple([z.number(), z.number(), z.number()]).optional(),
+  scale: z.number().positive().optional(),
+  /** Вращение вокруг оси Y, рад/с. */
+  spin: z.number().optional(),
+  /** Покачивание по высоте, амплитуда в метрах. */
+  bob: z.number().optional(),
+});
+
 export const VideoCueSchema = z.object({
   id: z.string(),
   startMs: z.number().min(0),
@@ -63,8 +78,14 @@ export const VideoCueSchema = z.object({
   speaker: z.enum(['teacher', 'student']),
   text: z.string().min(1),
   scene: SceneIdSchema,
-  /** ID 3D-модели из массива lesson.assets[] (когда scene === 'glb'). */
+  /** ID главной 3D-модели из массива lesson.assets[]. */
   assetId: z.string().optional(),
+  /** Реквизит сцены: ещё 1–4 внешние модели, расставленные рядом (постановка кадра). */
+  props: z.array(VideoPropSchema).max(5).optional(),
+  /** Процедурный эффект сцены: пар, искры, холод и т.п. (без вшитых моделей). */
+  effect: z.enum(CUE_EFFECTS).optional(),
+  /** План камеры: orbit, wide, closeup, low, top. */
+  cameraPreset: z.enum(CAMERA_PRESETS).optional(),
   /** Фаза движения камеры вокруг модели (0..1) — плавная кинематографичная перемотка. */
   fxFrom: z.number().min(0).max(1).optional(),
   fxTo: z.number().min(0).max(1).optional(),
@@ -106,6 +127,9 @@ export type VideoQuiz = z.infer<typeof VideoQuizSchema>;
 export type NotebookCue = z.infer<typeof NotebookCueSchema>;
 export type VideoTelemetry = z.infer<typeof VideoTelemetrySchema>;
 export type VideoCue = z.infer<typeof VideoCueSchema>;
+export type VideoProp = z.infer<typeof VideoPropSchema>;
+export type CueEffect = (typeof CUE_EFFECTS)[number];
+export type CameraPreset = (typeof CAMERA_PRESETS)[number];
 export type VideoChapter = z.infer<typeof VideoChapterSchema>;
 export type VideoLesson = z.infer<typeof VideoLessonSchema>;
 

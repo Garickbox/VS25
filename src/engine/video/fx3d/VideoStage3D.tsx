@@ -1,16 +1,23 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import type { VideoAsset } from '../videoSchema';
 import { resolveModelSource } from '../../../services/assetCatalogService';
 import { attachCameraRig, type CameraHudState, type CameraRigHandle } from './cameraRig';
-import { buildGlbScene } from './glbScene';
+import { buildGlbScene, type StageSpec } from './glbScene';
 
 interface VideoStage3DProps {
-  asset?: VideoAsset | null;
+  stage: StageSpec;
   phaseRef: React.MutableRefObject<number>;
   cameraHandleRef?: React.MutableRefObject<CameraRigHandle | null>;
   onHudState?: (state: CameraHudState) => void;
+}
+
+function stageKeyOf(stage: StageSpec): string {
+  const hero = stage.hero ? `${stage.hero.id}:${stage.hero.url ?? ''}` : '';
+  const props = stage.props
+    .map((p) => `${p.asset.id}:${p.asset.url ?? ''}:${(p.position ?? []).join(',')}:${(p.rotation ?? []).join(',')}:${p.scale ?? ''}:${p.spin ?? ''}:${p.bob ?? ''}`)
+    .join(';');
+  return `${hero}|${props}|${stage.effect ?? ''}|${stage.cameraPreset ?? ''}`;
 }
 
 function detectSoftwareGl(): boolean {
@@ -33,11 +40,11 @@ function detectSoftwareGl(): boolean {
  * Встроенных сцен и вшитых моделей нет: всё приходит из lesson.assets[].
  * Профиль Zero-Glare: без Bloom, exposure 0.90, environmentIntensity 0.34.
  */
-export function VideoStage3D({ asset, phaseRef, cameraHandleRef, onHudState }: VideoStage3DProps) {
+export function VideoStage3D({ stage, phaseRef, cameraHandleRef, onHudState }: VideoStage3DProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const assetRef = useRef<VideoAsset | null | undefined>(asset);
+  const stageRef = useRef<StageSpec>(stage);
   const onHudRef = useRef(onHudState);
-  assetRef.current = asset;
+  stageRef.current = stage;
   onHudRef.current = onHudState;
 
   useEffect(() => {
@@ -79,8 +86,8 @@ export function VideoStage3D({ asset, phaseRef, cameraHandleRef, onHudState }: V
     const rig = attachCameraRig(renderer.domElement);
     if (cameraHandleRef) cameraHandleRef.current = rig.handle;
 
-    let activeAssetId = assetRef.current?.id ?? '';
-    let current = buildGlbScene(scene, assetRef.current ?? null);
+    let activeStageKey = stageKeyOf(stageRef.current);
+    let current = buildGlbScene(scene, stageRef.current);
 
     const resize = () => {
       const nw = Math.max(1, host.clientWidth || window.innerWidth);
@@ -123,11 +130,11 @@ export function VideoStage3D({ asset, phaseRef, cameraHandleRef, onHudState }: V
       const dt = (now - lastTime) / 1000;
       lastTime = now;
 
-      const nextAssetId = assetRef.current?.id ?? '';
-      if (nextAssetId !== activeAssetId) {
+      const nextStageKey = stageKeyOf(stageRef.current);
+      if (nextStageKey !== activeStageKey) {
         current.dispose();
-        activeAssetId = nextAssetId;
-        current = buildGlbScene(scene, assetRef.current ?? null);
+        activeStageKey = nextStageKey;
+        current = buildGlbScene(scene, stageRef.current);
       }
 
       const shot = current.update(phaseRef.current, '');

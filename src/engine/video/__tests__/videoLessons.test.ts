@@ -109,6 +109,27 @@ describe('Флагманский интерактивный фильм-урок 
     expect(interactiveCueIds.size).toBeGreaterThanOrEqual(20);
   });
 
+  it('ставит постановочные сцены: реквизит, эффекты и планы камеры (не выставка моделей)', () => {
+    const lesson = validateVideoLesson(raw);
+    const assets = new Set((lesson.assets ?? []).map((a) => a.id));
+    const withProps = lesson.cues.filter((c) => (c.props?.length ?? 0) > 0);
+    expect(withProps.length).toBeGreaterThanOrEqual(25);
+    for (const cue of lesson.cues) {
+      for (const p of cue.props ?? []) {
+        expect(assets.has(p.assetId), `реплика ${cue.id}: реквизит ${p.assetId} не из assets[]`).toBe(true);
+      }
+      if (cue.effect) expect(['none', 'steam', 'embers', 'sparks', 'cold', 'heat']).toContain(cue.effect);
+      if (cue.cameraPreset) expect(['orbit', 'wide', 'closeup', 'low', 'top']).toContain(cue.cameraPreset);
+    }
+    const effects = new Set(lesson.cues.map((c) => c.effect).filter(Boolean));
+    expect(effects.has('steam')).toBe(true);
+    expect(effects.has('embers')).toBe(true);
+    const presets = new Set(lesson.cues.map((c) => c.cameraPreset).filter(Boolean));
+    expect(presets.size).toBeGreaterThanOrEqual(4);
+    expect(presets.has('wide')).toBe(true);
+    expect(presets.has('closeup')).toBe(true);
+  });
+
   it('чередует роли учителя и ученика', () => {
     const lesson = validateVideoLesson(raw);
     const teachers = lesson.cues.filter((c) => c.speaker === 'teacher').length;

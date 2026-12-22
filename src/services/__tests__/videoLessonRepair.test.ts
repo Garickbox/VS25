@@ -203,6 +203,49 @@ describe('sanitizeVideoDraft — glb-only: сырой ответ ИИ превр
     expect(repairs.length).toBeGreaterThan(0);
   });
 
+  it('чинит постановку сцены: props, effect, cameraPreset', () => {
+    const { lesson, repairs } = sanitizeVideoDraft(
+      draft([
+        {
+          id: 'c1',
+          text: 'Костёр и котёл: покажем нагрев воды.',
+          scene: 'glb',
+          assetId: 'm-fire',
+          props: [
+            { assetId: 'm-pot', position: [1.8, 0, 0.3], scale: 0.9, spin: 0.3 },
+            { assetId: 'нет-такой', position: [0, 0, 0] },
+          ],
+          effect: 'steam',
+          cameraPreset: 'wide',
+        },
+        {
+          id: 'c2',
+          text: 'Неверные эффект и план камеры должны быть отброшены.',
+          scene: 'glb',
+          assetId: 'm-pot',
+          effect: 'lava',
+          cameraPreset: 'fisheye',
+        },
+      ], {
+        assets: [
+          { id: 'm-fire', title: 'Костёр', url: 'https://example.com/fire.glb' },
+          { id: 'm-pot', title: 'Котёл', url: 'https://example.com/pot.glb' },
+        ],
+      }),
+      params,
+    );
+    expect(lesson.cues[0].props).toHaveLength(1);
+    expect(lesson.cues[0].props?.[0].assetId).toBe('m-pot');
+    expect(lesson.cues[0].props?.[0].position).toEqual([1.8, 0, 0.3]);
+    expect(lesson.cues[0].effect).toBe('steam');
+    expect(lesson.cues[0].cameraPreset).toBe('wide');
+    expect(lesson.cues[1].effect).toBeUndefined();
+    expect(lesson.cues[1].cameraPreset).toBeUndefined();
+    expect(repairs.join('\n')).toMatch(/нет-такой/);
+    expect(repairs.join('\n')).toMatch(/lava/);
+    expect(repairs.join('\n')).toMatch(/fisheye/);
+  });
+
   it('падает с понятной ошибкой, если ИИ не прислал ни одной реплики', () => {
     expect(() => sanitizeVideoDraft(draft([], {}), params)).toThrow(/ни одной реплики/);
   });

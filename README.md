@@ -37,9 +37,13 @@
 
 ### 3. Единственная 3D-сцена — `glb` (`src/engine/video/fx3d/glbScene.ts`)
 
-- Загружает `.glb` через `resolveModelSource(assetId, asset.url)` (локальный кэш → URL урока → индекс каталога).
-- Автоматически центрирует и масштабирует модель по bounding box (`scale = 3.6 / maxDim`), ставит на пол (`min.y → 0`), опираясь на `asset.position` и `asset.yGroundOffset`, если они заданы.
-- Плавно облетает модель камерой: угол зависит от фазы `fxFrom → fxTo` (0..1).
+Это не «выставка моделей», а постановочная сцена:
+
+- Загружает героя (`assetId`) и до 5 реквизитов (`props`: `assetId`, `position [x,y,z]`, `rotation`, `scale`, `spin` рад/с, `bob`) — всё это внешние облачные `.glb` из `lesson.assets[]`.
+- Автоматически центрирует и масштабирует каждую модель по bounding box (герой `3.2 / maxDim`, реквизит `2.0 / maxDim`), ставит на пол (`min.y → 0`), учитывает `asset.position` и `asset.yGroundOffset`.
+- Процедурные эффекты сцены (`effect`): `steam` (пар), `embers` (искры костра), `sparks`, `cold` (снежная дымка), `heat` (тепловая рябь) — частицы на CanvasTexture, без вшитых моделей.
+- Планы камеры (`cameraPreset`): `orbit`, `wide`, `closeup`, `low`, `top`; движение задаёт фаза `fxFrom → fxTo` (0..1).
+- Подиум сцены, сетка, туман, HemisphereLight + key/rim свет (без Bloom).
 - **Zero-Glare:** рендер напрямую (`renderer.render(scene, camera)`), без Bloom и EffectComposer; `toneMappingExposure = 0.90`, `scene.environmentIntensity = 0.34`; у материалов `envMapIntensity = 0.28`, `roughness >= 0.48`, `metalness <= 0.45`.
 - Камера (`cameraRig.ts`): `ShotSpec` (не `CameraShot`), pinch/колесо/орбита/двойной тап, `freeDist >= 1.6` (минимальная дистанция 1.4).
 - `dispose()` освобождает геометрии, материалы, текстуры и удаляет дерево из сцены.
@@ -57,7 +61,10 @@
 | `notebook: { id, heading, body, tex? }` + `pauseForNote: true` | Стоп-кадр «Запиши в тетрадь» с ожиданием ученика. |
 | `formula: { tex, caption? }` | KaTeX-формула на HUD (если нет `boardProblem`). |
 | `telemetry: [{ label, value, unit? }]` | Карточки величин (до 4 на реплику). |
-| `fxFrom` / `fxTo` | Фаза облёта модели камерой 0..1. |
+| `props: [{ assetId, position?, rotation?, scale?, spin?, bob? }]` | Реквизит сцены: до 5 внешних моделей рядом с героем. |
+| `effect: 'steam' \| 'embers' \| 'sparks' \| 'cold' \| 'heat' \| 'none'` | Процедурный эффект сцены. |
+| `cameraPreset: 'orbit' \| 'wide' \| 'closeup' \| 'low' \| 'top'` | Монтажный план камеры. |
+| `fxFrom` / `fxTo` | Фаза движения камеры 0..1. |
 
 ### 5. Модели: только облако + локальный кэш
 
@@ -87,14 +94,14 @@ node scripts/download-lesson-models.mjs <lesson.json> [папка] [--force] [--
 `GenerateScreen` → `generateVideoLesson(p, s, onProgress)`:
 
 1. `buildAssetManifestPrompt(topic, subject)` — гид по сцене `glb` + до 24 паспорта моделей (`id`, название, габариты, `url`, `[LOCAL]`).
-2. `buildVideoLessonPrompt(p, manifest)` — промпт «режиссёра»: 12–16 реплик, 4–6 глав, только `scene: "glb"` с `assetId` из `assets[]`, минимум 6 разных моделей, обязательный интерактив (quiz/boardProblem/notebook/formula/telemetry), строгий JSON.
+2. `buildVideoLessonPrompt(p, manifest)` — промпт «режиссёра»: 12–16 реплик, 4–6 глав, только `scene: "glb"` с `assetId` из `assets[]`, постановочные сцены (`props` 1–3 реквизита, `effect`, `cameraPreset`), минимум 6 разных моделей, обязательный интерактив (quiz/boardProblem/notebook/formula/telemetry), строгий JSON.
 3. `callLlm` (Custom/DeepSeek/Kilo/Gemini, авто-fallback, очистка `<think>`).
 4. `extractJsonObject` — снимает markdown, вырезает `{…}`, чинит висячие запятые.
-5. `sanitizeVideoDraft` (`videoLessonRepair.ts`) — авторемонт: тайминги по `estimateSpeechMs`; недопустимые сцены (`cartoon`, `ohm`, `sound`, `rocket`, …) → `glb`; подбор `assetId` из `assets[]` по тексту реплики; битые url/дубликаты/неиспользуемые модели вычищаются; главы выравниваются по `startMs` реплик; `quiz.correctIndex` зажимается; `boardProblem` с <2 шагами отбрасывается; `notebook` включает `pauseForNote`; `telemetry` ≤4; удалённые поля встроенных сцен (`fxVariant`, `ohmTriangle`, `pauseForLab`) отбрасываются.
+5. `sanitizeVideoDraft` (`videoLessonRepair.ts`) — авторемонт: тайминги по `estimateSpeechMs`; недопустимые сцены (`cartoon`, `ohm`, `sound`, `rocket`, …) → `glb`; подбор `assetId` из `assets[]` по тексту реплики; чистка `props` (неизвестные модели убираются, координаты приводятся к `[x,y,z]`); валидация `effect` и `cameraPreset`; битые url/дубликаты/неиспользуемые модели вычищаются; главы выравниваются по `startMs` реплик; `quiz.correctIndex` зажимается; `boardProblem` с <2 шагами отбрасывается; `notebook` включает `pauseForNote`; `telemetry` ≤4.
 6. `validateVideoLesson` (Zod). При ошибке парсинга/пустых `cues` — одна повторная попытка с текстом ошибки.
 7. `saveExternalLesson` + `exportLessonToVs25` (файл в `Download/vs25`).
 
-Готовый пример: [public/lessons/heat-capacity-8kl.json](public/lessons/heat-capacity-8kl.json) — «Удельная теплоёмкость: почему вода греется медленно», физика 8 класс (Перышкин): 47 реплик, 8 глав, 29,8 мин, 19 облачных моделей, 11 квизов, 9 задач у доски, 7 конспектов с `pauseForNote`.
+Готовый пример: [public/lessons/heat-capacity-8kl.json](public/lessons/heat-capacity-8kl.json) — «Удельная теплоёмкость: почему вода греется медленно», физика 8 класс (Перышкин): 47 реплик, 8 глав, 29,8 мин, 19 облачных моделей, 56 реквизитов в постановке, эффекты `steam`/`embers`/`heat`, 4 плана камеры, 11 квизов, 9 задач у доски, 7 конспектов с `pauseForNote`.
 
 ### 7. TTS
 
