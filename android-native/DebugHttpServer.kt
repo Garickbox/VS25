@@ -3,6 +3,7 @@ package ru.vs25.school
 import android.content.Context
 import fi.iki.elonen.NanoHTTPD
 import java.io.File
+import ru.vs25.school.BuildConfig
 
 class DebugHttpServer(
     private val context: Context,
@@ -55,7 +56,9 @@ class DebugHttpServer(
     private fun esc(s: String): String = s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "").replace("\t", " ")
 
     companion object {
-        fun start(context: Context, onCommand: (Map<String, String>) -> String): DebugHttpServer? = try {
+        fun start(context: Context, onCommand: (Map<String, String>) -> String): DebugHttpServer? = if (!BuildConfig.DEBUG) {
+            null
+        } else try {
             val s = DebugHttpServer(context, onCommand = onCommand)
             s.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
             Vs25Logger.log(context, "INFO", "DebugServer", "Started on :17342")
