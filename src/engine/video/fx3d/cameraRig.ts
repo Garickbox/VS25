@@ -87,7 +87,7 @@ export function attachCameraRig(el: HTMLElement, onInteraction?: () => void) {
       if (lastPinchDist > 4 && dist > 4) {
         const scale = lastPinchDist / dist;
         targetZoom = clampZoom(targetZoom * scale);
-        freeDist = Math.max(6, Math.min(92, freeDist * scale));
+        freeDist = Math.max(1.6, Math.min(92, freeDist * scale));
       }
       lastPinchDist = dist;
       onInteraction?.();
@@ -114,7 +114,7 @@ export function attachCameraRig(el: HTMLElement, onInteraction?: () => void) {
     e.preventDefault();
     const factor = e.deltaY > 0 ? 1.12 : 0.89;
     targetZoom = clampZoom(targetZoom * factor);
-    freeDist = Math.max(6, Math.min(92, freeDist * factor));
+    freeDist = Math.max(1.6, Math.min(92, freeDist * factor));
     onInteraction?.();
   };
 
@@ -141,7 +141,7 @@ export function attachCameraRig(el: HTMLElement, onInteraction?: () => void) {
       _sph.setFromVector3(_offset);
       _sph.theta += userYaw;
       _sph.phi = clampPitch(_sph.phi + userPitch);
-      _sph.radius = Math.max(5.5, Math.min(96, _sph.radius * userZoom));
+      _sph.radius = Math.max(1.4, Math.min(96, _sph.radius * userZoom));
       camera.position.copy(shot.target).add(_offset.setFromSpherical(_sph));
       freeYaw = _sph.theta;
       freePitch = _sph.phi;
@@ -168,7 +168,7 @@ export function attachCameraRig(el: HTMLElement, onInteraction?: () => void) {
     zoomBy: (factor) => {
       // factor > 1 = отдалить, factor < 1 = приблизить
       targetZoom = clampZoom(targetZoom * factor);
-      freeDist = Math.max(6, Math.min(92, freeDist * factor));
+      freeDist = Math.max(1.6, Math.min(92, freeDist * factor));
       onInteraction?.();
     },
     reset: () => {

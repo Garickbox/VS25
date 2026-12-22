@@ -25,16 +25,39 @@ function disposeObject(obj: THREE.Object3D | null): void {
   });
 }
 
+
+function dampGlbMaterials(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    mats.forEach((m) => {
+      const std = m as THREE.MeshStandardMaterial;
+      if (std && 'envMapIntensity' in std) {
+        std.envMapIntensity = 0.28;
+        if (!std.roughnessMap && typeof std.roughness === 'number') {
+          std.roughness = Math.max(std.roughness, 0.38);
+        }
+        if (std.emissiveIntensity && std.emissiveIntensity > 0.3) {
+          std.emissiveIntensity = 0.25;
+        }
+        if (std.map) std.map.colorSpace = THREE.SRGBColorSpace;
+        std.needsUpdate = true;
+      }
+    });
+  });
+}
+
 export function buildGlbScene(scene: THREE.Scene, asset?: VideoAsset | null): ActiveGlbScene {
   const group = new THREE.Group();
   scene.add(group);
-  scene.background = new THREE.Color(0x060b1c);
-  scene.fog = new THREE.FogExp2(0x060b1c, 0.025);
+  scene.background = new THREE.Color(0x0b101b);
+  scene.fog = new THREE.FogExp2(0x0b101b, 0.022);
 
-  const hemi = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 1.1);
-  const key = new THREE.DirectionalLight(0xfff4e0, 2.2);
+  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.65);
+  const key = new THREE.DirectionalLight(0xffe9cc, 1.15);
   key.position.set(8, 12, 9);
-  const rim = new THREE.DirectionalLight(0x38bdf8, 1.25);
+  const rim = new THREE.DirectionalLight(0x93c5fd, 0.42);
   rim.position.set(-8, 6, -8);
   const grid = new THREE.GridHelper(20, 20, 0x1e3a5f, 0x0f1d36);
   group.add(hemi, key, rim, grid);
@@ -66,6 +89,7 @@ export function buildGlbScene(scene: THREE.Scene, asset?: VideoAsset | null): Ac
           if (disposed) { disposeObject(gltf.scene); return; }
           group.remove(placeholder);
           const root = gltf.scene;
+          dampGlbMaterials(root);
           const rawBox = new THREE.Box3().setFromObject(root);
           const rawSize = rawBox.getSize(new THREE.Vector3());
           const rawCenter = rawBox.getCenter(new THREE.Vector3());

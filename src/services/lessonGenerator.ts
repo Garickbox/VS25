@@ -284,7 +284,7 @@ ${manifest}
 
 Правила:
 - 8–12 реплик, чередуй speaker: "teacher" и "student" (живой диалог).
-- У каждой реплики scene строго из: "glb", "rocket", "collision", "field".
+- У каждой реплики scene строго из: "sound", "glb", "rocket", "collision", "field".
 - Если используешь scene: "glb" — ОБЯЗАТЕЛЬНО возьми реальные id/url из списка паспортов выше и перечисли их в assets[]. Если подходящей модели нет — используй "rocket", "collision" или "field".
 - Добавь 1–2 boardProblem (разбор типовой задачи) и 1–2 quiz с correctIndex и explanation.`;
 
@@ -303,7 +303,7 @@ ${manifest}
     const startMs = cursor;
     const endMs = cursor + dur;
     cursor = endMs;
-    const sc = c.scene === 'rocket' || c.scene === 'collision' || c.scene === 'field' || c.scene === 'glb' ? c.scene : 'rocket';
+    const sc = c.scene === 'rocket' || c.scene === 'collision' || c.scene === 'field' || c.scene === 'glb' || c.scene === 'sound' ? c.scene : 'rocket';
     return { ...c, id: String(c.id ?? `c${i + 1}`), startMs, endMs, speaker: c.speaker === 'student' ? 'student' : 'teacher', text, scene: sc };
   });
   const totalMs = Math.max(1000, cursor);
@@ -312,7 +312,7 @@ ${manifest}
     id: String(ch.id ?? `ch${i + 1}`),
     title: String(ch.title ?? `Глава ${i + 1}`),
     startMs: i === 0 ? 0 : Math.max(0, Math.min(totalMs - 1, Number(ch.startMs) || 0)),
-    scene: ch.scene === 'rocket' || ch.scene === 'collision' || ch.scene === 'field' || ch.scene === 'glb' ? ch.scene : 'rocket',
+    scene: ch.scene === 'rocket' || ch.scene === 'collision' || ch.scene === 'field' || ch.scene === 'glb' || ch.scene === 'sound' ? ch.scene : 'rocket',
   }));
   return validateVideoLesson({
     format: 'vs25-video-v1',

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export type Fx3dSceneId = 'collision' | 'field' | 'rocket' | 'glb';
+export type Fx3dSceneId = 'collision' | 'field' | 'rocket' | 'glb' | 'sound';
 export type SpeakerRole = 'teacher' | 'student';
 
 export const VideoAssetSchema = z.object({
@@ -60,7 +60,7 @@ export const VideoCueSchema = z.object({
   endMs: z.number().positive(),
   speaker: z.enum(['teacher', 'student']),
   text: z.string().min(1),
-  scene: z.enum(['collision', 'field', 'rocket', 'glb']),
+  scene: z.enum(['collision', 'field', 'rocket', 'glb', 'sound']),
   /** ID 3D-модели из массива lesson.assets[] (когда scene === 'glb'). */
   assetId: z.string().optional(),
   fxFrom: z.number().min(0).max(1).optional(),
@@ -80,7 +80,7 @@ export const VideoChapterSchema = z.object({
   id: z.string(),
   title: z.string(),
   startMs: z.number().min(0),
-  scene: z.enum(['collision', 'field', 'rocket', 'glb']),
+  scene: z.enum(['collision', 'field', 'rocket', 'glb', 'sound']),
 });
 
 export const VideoLessonSchema = z.object({

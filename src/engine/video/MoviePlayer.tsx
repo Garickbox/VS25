@@ -220,6 +220,7 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
       <VideoStage3D
         sceneId={cue.scene}
         asset={cue.assetId ? lesson.assets?.find((a) => a.id === cue.assetId) ?? { id: cue.assetId } : lesson.assets?.[0] ?? null}
+        assets={lesson.assets ?? null}
         phaseRef={phaseRef}
         variantRef={variantRef}
         cameraHandleRef={cameraHandleRef}
