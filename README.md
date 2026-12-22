@@ -169,7 +169,7 @@ src/
     core/                   # Движок классических слайд-уроков (schemaVersion: 1)
   lessons/index.ts          # Объединение external + generated уроков
 android-native/             # Kotlin-плагин и хелперы (копируются prepare-android.mjs)
-public/lessons/             # Пример видеоурока impulse-rocket-10kl.json
+public/lessons/             # Уроки-примеры: energy-that-sounds-9kl.json (флагманский 30-мин фильм), impulse-rocket-10kl.json
 ```
 
 ## Разработка и проверка
