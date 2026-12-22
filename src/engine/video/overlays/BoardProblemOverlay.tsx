@@ -11,8 +11,8 @@ export function BoardProblemOverlay({ problem, localProgress }: { problem: Board
   return (
     <div style={{
       position: 'absolute', left: 16, top: 122, bottom: 184, width: 'min(480px, 92vw)',
-      overflowY: 'auto', background: 'rgba(6, 13, 28, 0.88)',
-      border: '1px solid rgba(56, 189, 248, 0.32)', backdropFilter: 'blur(12px)',
+      overflowY: 'auto', background: 'rgba(6, 13, 28, 0.92)',
+      border: '1px solid rgba(56, 189, 248, 0.35)',
       borderRadius: 16, padding: 16, boxShadow: '0 14px 40px rgba(0,0,0,0.55)',
     }}>
       <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.09em', color: '#7dd3fc', fontWeight: 700 }}>

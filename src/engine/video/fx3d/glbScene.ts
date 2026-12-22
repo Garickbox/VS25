@@ -35,8 +35,11 @@ function dampGlbMaterials(root: THREE.Object3D): void {
       const std = m as THREE.MeshStandardMaterial;
       if (std && 'envMapIntensity' in std) {
         std.envMapIntensity = 0.28;
-        if (!std.roughnessMap && typeof std.roughness === 'number') {
-          std.roughness = Math.max(std.roughness, 0.38);
+        if (typeof std.metalness === 'number') {
+          std.metalness = Math.min(std.metalness, 0.45);
+        }
+        if (typeof std.roughness === 'number') {
+          std.roughness = Math.max(std.roughness, 0.48);
         }
         if (std.emissiveIntensity && std.emissiveIntensity > 0.3) {
           std.emissiveIntensity = 0.25;
