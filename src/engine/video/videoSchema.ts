@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export type Fx3dSceneId = 'collision' | 'field' | 'rocket' | 'glb' | 'sound' | 'ohm';
+export type Fx3dSceneId = 'glb';
 export type SpeakerRole = 'teacher' | 'student';
 
 export const VideoAssetSchema = z.object({
@@ -32,11 +32,6 @@ export const BoardProblemSchema = z.object({
   steps: z.array(BoardStepSchema).min(2),
 });
 
-export const OhmTriangleSpecSchema = z.object({
-  mode: z.enum(['overview', 'findI', 'findU', 'findR']),
-  caption: z.string().optional(),
-});
-
 export const VideoQuizSchema = z.object({
   id: z.string(),
   question: z.string(),
@@ -59,7 +54,7 @@ export const VideoTelemetrySchema = z.object({
   unit: z.string().optional(),
 });
 
-const SceneIdSchema = z.enum(['collision', 'field', 'rocket', 'glb', 'sound', 'ohm']);
+const SceneIdSchema = z.enum(['glb']);
 
 export const VideoCueSchema = z.object({
   id: z.string(),
@@ -70,21 +65,15 @@ export const VideoCueSchema = z.object({
   scene: SceneIdSchema,
   /** ID 3D-модели из массива lesson.assets[] (когда scene === 'glb'). */
   assetId: z.string().optional(),
-  /** Фаза 3D-эффекта (0..1 внутри сцены) — плавная кинематографичная перемотка. */
+  /** Фаза движения камеры вокруг модели (0..1) — плавная кинематографичная перемотка. */
   fxFrom: z.number().min(0).max(1).optional(),
   fxTo: z.number().min(0).max(1).optional(),
-  /** Локальный режим внутри 3D-сцены (например: wide, pluck, standing, speaker, sax). */
-  fxVariant: z.string().optional(),
-  cameraPreset: z.string().optional(),
   formula: VideoFormulaSchema.optional(),
-  ohmTriangle: OhmTriangleSpecSchema.optional(),
   boardProblem: BoardProblemSchema.optional(),
   notebook: NotebookCueSchema.optional(),
   /** Стоп-кадр «Запиши в тетрадь» после озвучки реплики (ждём нажатия ученика). */
   pauseForNote: z.boolean().optional(),
   telemetry: z.array(VideoTelemetrySchema).optional(),
-  pauseForLab: z.boolean().optional(),
-  labId: z.string().optional(),
   quiz: VideoQuizSchema.optional(),
 });
 

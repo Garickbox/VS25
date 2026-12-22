@@ -72,7 +72,7 @@ export function computeFxPhase(cue: VideoCue, timeMs: number): number {
 export interface TimelineMarker {
   id: string;
   timeMs: number;
-  kind: 'quiz' | 'lab' | 'notebook' | 'problem';
+  kind: 'quiz' | 'notebook' | 'problem';
   label: string;
 }
 
@@ -80,7 +80,6 @@ export function collectTimelineMarkers(lesson: VideoLesson): TimelineMarker[] {
   const list: TimelineMarker[] = [];
   for (const c of lesson.cues) {
     if (c.quiz) list.push({ id: `q-${c.id}`, timeMs: c.startMs, kind: 'quiz', label: 'Проверка знаний' });
-    else if (c.pauseForLab) list.push({ id: `l-${c.id}`, timeMs: c.startMs, kind: 'lab', label: 'Лаборатория' });
     else if (c.boardProblem) list.push({ id: `p-${c.id}`, timeMs: c.startMs, kind: 'problem', label: c.boardProblem.title });
     else if (c.notebook) list.push({ id: `n-${c.id}`, timeMs: c.startMs, kind: 'notebook', label: c.notebook.heading });
   }

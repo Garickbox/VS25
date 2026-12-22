@@ -5,7 +5,7 @@ import { isVideoLesson, validateVideoLesson } from '../videoSchema';
 import { collectTimelineMarkers, computeFxPhase, findActiveCue, formatTimeMs, sliceCueAtTime } from '../videoClock';
 
 describe('VS25 Continuous Video-Lesson Engine (single JSON)', () => {
-  const jsonPath = resolve(process.cwd(), 'public/lessons/impulse-rocket-10kl.json');
+  const jsonPath = resolve(process.cwd(), 'public/lessons/heat-capacity-8kl.json');
   const raw = JSON.parse(readFileSync(jsonPath, 'utf-8'));
 
   it('валидирует единый JSON показательного урока и распознаёт формат vs25-video-v1', () => {
@@ -15,8 +15,7 @@ describe('VS25 Continuous Video-Lesson Engine (single JSON)', () => {
     expect(lesson.cues.length).toBeGreaterThanOrEqual(20);
     expect(lesson.cues.some((c) => c.boardProblem)).toBe(true);
     expect(lesson.cues.some((c) => c.quiz)).toBe(true);
-    expect(lesson.cues.some((c) => c.pauseForLab)).toBe(true);
-    expect(lesson.cues.some((c) => c.notebook)).toBe(true);
+    expect(lesson.cues.some((c) => c.notebook && c.pauseForNote)).toBe(true);
   });
 
   it('точная перемотка со звуком: sliceCueAtTime режет речь по границе слова', () => {

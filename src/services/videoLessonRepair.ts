@@ -4,7 +4,7 @@ import {
   type VideoAsset,
   type VideoLesson,
 } from '../engine/video/videoSchema';
-import { FX_VARIANTS_BY_SCENE, isFx3dSceneId } from '../engine/video/videoScenes';
+import { isFx3dSceneId } from '../engine/video/videoScenes';
 import type { Fx3dSceneId } from '../engine/video/videoSchema';
 
 type Obj = Record<string, unknown>;
@@ -21,7 +21,6 @@ export interface VideoRepairResult {
 }
 
 const BOARD_HIGHLIGHTS = new Set(['normal', 'given', 'si', 'hint', 'key', 'warn']);
-const OHM_MODES = new Set(['overview', 'findI', 'findU', 'findR']);
 const STOP_WORDS = new Set([
   'это', 'как', 'для', 'что', 'или', 'при', 'над', 'под', 'без', 'через', 'после', 'перед', 'между',
   'который', 'которая', 'которые', 'наши', 'наш', 'ваши', 'ваш', 'есть', 'были', 'было', 'будет',
@@ -125,30 +124,6 @@ function taskStemLength(token: string): number {
   return token.length >= 8 ? 6 : 5;
 }
 
-function matchFallbackScene(hay: string): Fx3dSceneId | null {
-  if (/(закон ома|сила тока|напряж|сопротивлен|электрич|электр|ампер|вольт|резистор|лампочк|реостат|цеп[ьи])/.test(hay)) {
-    return 'ohm';
-  }
-  if (/(звук|волн|акуст|гитар|частот|колебан|саксофон|динамик|колонк|осциллограф)/.test(hay)) {
-    return 'sound';
-  }
-  if (/(импульс|удар|столкнов|тележк|сохранени)/.test(hay)) {
-    return 'collision';
-  }
-  if (/(давлен|график|зависимост|сила тяжести|пол[яе] |поля )/.test(hay)) {
-    return 'field';
-  }
-  return null;
-}
-
-function pickFallbackScene(cueText: string, p: VideoRepairParams): Fx3dSceneId {
-  const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е');
-  // Сначала смотрим на текст конкретной реплики, и только потом — на тему всего урока.
-  return matchFallbackScene(norm(cueText))
-    ?? matchFallbackScene(norm(`${p.topic ?? ''} ${p.subject ?? ''}`))
-    ?? 'rocket';
-}
-
 function sanitizeAssets(raw: unknown, repairs: string[]): VideoAsset[] {
   if (!Array.isArray(raw)) return [];
   const out: VideoAsset[] = [];
@@ -201,7 +176,7 @@ function sanitizeChapters(
   const cueStarts = cues.map((c) => Number(c.startMs));
   const cueScenes = cues.map((c) => c.scene as Fx3dSceneId);
   const sceneAt = (ms: number): Fx3dSceneId => {
-    let pick = cueScenes[0] ?? 'rocket';
+    let pick = cueScenes[0] ?? 'glb';
     for (let i = 0; i < cues.length; i++) {
       if (Number(cues[i].startMs) <= ms) pick = cueScenes[i];
       else break;
@@ -266,7 +241,7 @@ function sanitizeChapters(
   }
 
   if (out.length === 0) {
-    out = [{ id: 'ch1', title: topic || 'Глава 1', startMs: 0, scene: cueScenes[0] ?? 'rocket' }];
+    out = [{ id: 'ch1', title: topic || 'Глава 1', startMs: 0, scene: cueScenes[0] ?? 'glb' }];
   }
   return out;
 }
@@ -312,7 +287,11 @@ export function sanitizeVideoDraft(raw: unknown, p: VideoRepairParams): VideoRep
     usedCueIds.add(cueId);
 
     const rawScene = c.scene;
-    let scene: Fx3dSceneId | null = isFx3dSceneId(rawScene) ? rawScene : null;
+    const sceneValid = isFx3dSceneId(rawScene);
+    const scene: Fx3dSceneId = sceneValid ? (rawScene as Fx3dSceneId) : 'glb';
+    if (!sceneValid) {
+      repairs.push(`${label}: недопустимая сцена «${text(rawScene) || '—'}» → "glb"`);
+    }
     let assetId = text(c.assetId);
 
     if (assetId) {
@@ -337,45 +316,17 @@ export function sanitizeVideoDraft(raw: unknown, p: VideoRepairParams): VideoRep
       }
     }
 
-    if (!scene) {
-      if (!assetId && assets.length > 0) {
-        const picked = pickAssetForText(cueText, assets, usedAssetIds)
-          ?? assets.find((a) => !usedAssetIds.has(a.id))
-          ?? null;
-        if (picked) {
-          assetId = picked.id;
-          repairs.push(`${label}: недопустимая сцена «${text(rawScene) || '—'}» → "glb" (модель «${picked.id}»)`);
-        }
+    // Единственная сцена — glb: если модель не указана, подбираем из assets[] по тексту реплики.
+    if (!assetId && assets.length > 0) {
+      const picked = pickAssetForText(cueText, assets, usedAssetIds)
+        ?? assets.find((a) => !usedAssetIds.has(a.id))
+        ?? assets[0];
+      if (picked) {
+        assetId = picked.id;
+        repairs.push(`${label}: у сцены glb не было assetId — подставлена модель «${picked.id}»`);
       }
-      if (assetId) {
-        scene = 'glb';
-      } else {
-        scene = pickFallbackScene(cueText, p);
-        repairs.push(`${label}: недопустимая сцена «${text(rawScene) || '—'}» заменена на "${scene}"`);
-      }
-    } else if (scene === 'glb') {
-      if (!assetId) {
-        if (assets.length > 0) {
-          const picked = pickAssetForText(cueText, assets, usedAssetIds)
-            ?? assets.find((a) => !usedAssetIds.has(a.id))
-            ?? assets[0];
-          if (picked) {
-            assetId = picked.id;
-            repairs.push(`${label}: у сцены glb не было assetId — подставлена модель «${picked.id}»`);
-          }
-        }
-        if (!assetId) {
-          const fb = pickFallbackScene(cueText, p);
-          repairs.push(`${label}: сцена glb без доступных моделей заменена на "${fb}"`);
-          scene = fb;
-        }
-      }
-    } else if (assetId) {
-      // Явная процедурная сцена не использует внешние модели.
-      assetId = '';
     }
-
-    if (scene === 'glb' && assetId) usedAssetIds.add(assetId);
+    if (assetId) usedAssetIds.add(assetId);
 
     const cue: Record<string, unknown> = {
       id: cueId,
@@ -385,21 +336,12 @@ export function sanitizeVideoDraft(raw: unknown, p: VideoRepairParams): VideoRep
       text: cueText,
       scene,
     };
-    if (scene === 'glb' && assetId) cue.assetId = assetId;
+    if (assetId) cue.assetId = assetId;
 
     const fxFrom = num(c.fxFrom);
     const fxTo = num(c.fxTo);
     if (fxFrom !== undefined) cue.fxFrom = clamp01(fxFrom);
     if (fxTo !== undefined) cue.fxTo = clamp01(fxTo);
-    const fxVariant = text(c.fxVariant);
-    if (fxVariant) {
-      const allowed = FX_VARIANTS_BY_SCENE[scene];
-      if (allowed.length === 0 || allowed.includes(fxVariant)) {
-        cue.fxVariant = fxVariant;
-      }
-      // Неизвестный вариант не ломает сцену (она откатится к общему плану),
-      // но и не тащим мусор в урок.
-    }
 
     if (isObj(c.formula)) {
       const tex = text(c.formula.tex);
@@ -506,26 +448,6 @@ export function sanitizeVideoDraft(raw: unknown, p: VideoRepairParams): VideoRep
       }
     } else if (c.pauseForNote === true) {
       repairs.push(`${label}: pauseForNote без notebook убран`);
-    }
-
-    if (isObj(c.ohmTriangle)) {
-      const rawMode = text(c.ohmTriangle.mode);
-      const mode = OHM_MODES.has(rawMode) ? rawMode : 'overview';
-      if (mode !== rawMode) repairs.push(`${label}: ohmTriangle.mode «${rawMode || '—'}» → "overview"`);
-      const ohmTriangle: Record<string, unknown> = { mode };
-      const caption = text(c.ohmTriangle.caption);
-      if (caption) ohmTriangle.caption = caption;
-      cue.ohmTriangle = ohmTriangle;
-    }
-
-    if (c.pauseForLab === true) {
-      cue.pauseForLab = true;
-      const labId = text(c.labId);
-      if (labId) {
-        cue.labId = labId;
-      } else if (scene === 'ohm') {
-        cue.labId = 'ohm-wire';
-      }
     }
 
     cues.push(cue);

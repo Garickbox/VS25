@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { extractJsonObject, sanitizeVideoDraft } from '../videoLessonRepair';
 import { estimateSpeechMs } from '../../engine/video/videoSchema';
 
-const params = { topic: 'Закон Ома', subject: 'physics', grade: 8 };
+const params = { topic: 'Удельная теплоёмкость', subject: 'physics', grade: 8 };
 
 function draft(cues: unknown[], extra: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -29,17 +29,17 @@ describe('extractJsonObject', () => {
   });
 });
 
-describe('sanitizeVideoDraft — превращает сырой ответ ИИ в рабочий интерактивный фильм', () => {
-  it('чинит сцены "cartoon" из astro-max и подбирает модели по тексту реплики', () => {
+describe('sanitizeVideoDraft — glb-only: сырой ответ ИИ превращается в рабочий фильм', () => {
+  it('чинит сцены "cartoon" → glb и подбирает модели по тексту реплики', () => {
     const raw = draft(
       [
-        { id: 'm1', text: 'Сегодня говорим про батарейку и электрическую цепь.', scene: 'cartoon' },
-        { id: 'm2', text: 'А теперь посмотрим на осциллограф и звуковые волны.', scene: 'cartoon' },
+        { id: 'm1', text: 'Сегодня говорим про термометр и температуру воды.', scene: 'cartoon' },
+        { id: 'm2', text: 'А теперь посмотрим на чайник и нагревание воды.', scene: 'cartoon' },
       ],
       {
         assets: [
-          { id: 'mint-aa-battery', title: 'Батарейка AA', url: 'https://cdn.mint.gg/battery.glb' },
-          { id: 'pf-oscilloscope', title: 'Осциллограф', url: 'https://polyfork.dev/cdn/oscilloscope.glb' },
+          { id: 'mint-glass-lab-thermometer', title: 'Лабораторный термометр', url: 'https://cdn.mint.gg/a.glb' },
+          { id: 'mint-enamel-camping-kettle', title: 'Походный чайник', url: 'https://cdn.mint.gg/b.glb' },
           { id: 'bad-url', title: 'Плохая ссылка', url: 'javascript:alert(1)' },
         ],
       },
@@ -48,82 +48,84 @@ describe('sanitizeVideoDraft — превращает сырой ответ ИИ
     const { lesson, repairs } = sanitizeVideoDraft(raw, params);
 
     expect(lesson.cues).toHaveLength(2);
-    expect(lesson.cues[0].scene).toBe('glb');
-    expect(lesson.cues[0].assetId).toBe('mint-aa-battery');
-    expect(lesson.cues[1].scene).toBe('glb');
-    expect(lesson.cues[1].assetId).toBe('pf-oscilloscope');
+    expect(lesson.cues.every((c) => c.scene === 'glb')).toBe(true);
+    expect(lesson.cues[0].assetId).toBe('mint-glass-lab-thermometer');
+    expect(lesson.cues[1].assetId).toBe('mint-enamel-camping-kettle');
     // Плохой url отброшен, неиспользуемые модели вычищены.
-    expect(lesson.assets?.map((a) => a.id)).toEqual(['mint-aa-battery', 'pf-oscilloscope']);
+    expect(lesson.assets?.map((a) => a.id)).toEqual(['mint-glass-lab-thermometer', 'mint-enamel-camping-kettle']);
     expect(lesson.assets?.every((a) => /^https:\/\//.test(a.url ?? ''))).toBe(true);
     expect(repairs.join('\n')).toMatch(/cartoon/);
   });
 
-  it('без assets и с недопустимой сценой выбирает офлайн-сцену по теме', () => {
-    const { lesson } = sanitizeVideoDraft(
+  it('без assets остаётся glb без модели (встроенных сцен больше нет)', () => {
+    const { lesson, repairs } = sanitizeVideoDraft(
       draft([
-        { text: 'Сила тока в цепи зависит от напряжения и сопротивления.', scene: 'cartoon' },
-        { text: 'Послушаем, как звучит гитара и меняется частота колебаний.', scene: 'unknown' },
+        { text: 'Сила тока в цепи зависит от напряжения и сопротивления.', scene: 'ohm' },
+        { text: 'Звук гитары и частота колебаний.', scene: 'sound' },
+        { text: 'Ракета стартует с космодрома.', scene: 'rocket' },
       ]),
       params,
     );
 
-    expect(lesson.cues[0].scene).toBe('ohm');
-    expect(lesson.cues[1].scene).toBe('sound');
+    expect(lesson.cues.every((c) => c.scene === 'glb')).toBe(true);
+    expect(lesson.cues.every((c) => c.assetId === undefined)).toBe(true);
     expect(lesson.assets).toBeUndefined();
+    expect(repairs.join('\n')).toMatch(/ohm/);
+    expect(repairs.join('\n')).toMatch(/sound/);
+    expect(repairs.join('\n')).toMatch(/rocket/);
   });
 
-  it('glb без assetId получает модель, а неизвестный assetId снимается', () => {
+  it('glb без assetId получает модель, а неизвестный assetId заменяется моделью из assets', () => {
     const { lesson, repairs } = sanitizeVideoDraft(
       draft(
         [
-          { text: 'Покажем ракету на старте.', scene: 'glb' },
-          { text: 'А теперь посмотрим на ракету ещё раз.', scene: 'glb', assetId: 'rocket-999' },
+          { text: 'Покажем термометр на столе.', scene: 'glb' },
+          { text: 'А теперь посмотрим на термометр ещё раз.', scene: 'glb', assetId: 'thermo-999' },
         ],
         {
           assets: [
-            { id: 'rocket-1', title: 'Ракета', url: 'https://example.com/rocket.glb' },
-            { id: 'rocket-2', title: 'Ракета тяжёлая', url: 'https://example.com/rocket2.glb' },
+            { id: 'thermo-1', title: 'Термометр лабораторный', url: 'https://example.com/thermo1.glb' },
+            { id: 'thermo-2', title: 'Термометр уличный', url: 'https://example.com/thermo2.glb' },
           ],
         },
       ),
       params,
     );
 
-    expect(lesson.cues[0].scene).toBe('glb');
+    expect(lesson.cues.every((c) => c.scene === 'glb')).toBe(true);
     expect(lesson.cues[0].assetId).toBeTruthy();
-    expect(lesson.assets?.some((a) => a.id === lesson.cues[0].assetId)).toBe(true);
-    // Вторая реплика: неизвестный assetId снят, затем подставлена подходящая модель из assets.
-    expect(lesson.cues[1].scene).toBe('glb');
     expect(lesson.cues[1].assetId).toBeTruthy();
-    expect(repairs.join('\n')).toMatch(/rocket-999/);
+    expect(lesson.assets?.some((a) => a.id === lesson.cues[0].assetId)).toBe(true);
+    expect(lesson.assets?.some((a) => a.id === lesson.cues[1].assetId)).toBe(true);
+    expect(repairs.join('\n')).toMatch(/thermo-999/);
   });
 
-  it('glb без assets откатывается в офлайн-сцену, а не ломает плеер', () => {
+  it('glb без assets не ломает плеер: остаётся glb без assetId', () => {
     const { lesson, repairs } = sanitizeVideoDraft(
-      draft([{ text: 'Сила тока и напряжение в цепи.', scene: 'glb', assetId: 'нет-такой' }]),
+      draft([{ text: 'Нагревание воды и удельная теплоёмкость.', scene: 'glb', assetId: 'нет-такой' }]),
       params,
     );
-    expect(lesson.cues[0].scene).toBe('ohm');
+    expect(lesson.cues[0].scene).toBe('glb');
     expect(lesson.cues[0].assetId).toBeUndefined();
     expect(repairs.length).toBeGreaterThan(0);
   });
 
   it('пересчитывает тайминги по estimateSpeechMs и выравнивает главы по репликам', () => {
-    const text0 = 'Первая реплика учителя о законе Ома и электрической цепи.';
-    const text1 = 'Вторая реплика ученика с вопросом про силу тока и напряжение.';
+    const text0 = 'Первая реплика учителя про удельную теплоёмкость и количество теплоты.';
+    const text1 = 'Вторая реплика ученика с вопросом про нагревание воды и масла.';
     const text2 = 'Третья реплика учителя с разбором задачи и ответом.';
     const { lesson } = sanitizeVideoDraft(
       draft(
         [
-          { id: 'c1', text: text0, scene: 'ohm' },
-          { id: 'c2', text: text1, scene: 'glb' },
-          { id: 'c3', text: text2, scene: 'ohm' },
+          { id: 'c1', text: text0, scene: 'glb', assetId: 'm1' },
+          { id: 'c2', text: text1, scene: 'glb', assetId: 'm1' },
+          { id: 'c3', text: text2, scene: 'glb', assetId: 'm1' },
         ],
         {
-          assets: [{ id: 'm1', title: 'Батарейка', url: 'https://example.com/b.glb' }],
+          assets: [{ id: 'm1', title: 'Термометр', url: 'https://example.com/t.glb' }],
           chapters: [
             { id: 'ch1', title: 'Начало', startMs: 500, scene: 'cartoon' },
-            { id: 'ch2', title: 'Модель', startMs: 4200, scene: 'badscene' },
+            { id: 'ch2', title: 'Модель', startMs: 4200, scene: 'ohm' },
           ],
         },
       ),
@@ -136,66 +138,68 @@ describe('sanitizeVideoDraft — превращает сырой ответ ИИ
     expect(lesson.cues[0].endMs).toBe(expected0);
     expect(lesson.cues[1].startMs).toBe(expected0);
     expect(lesson.cues[1].endMs).toBe(expected0 + expected1);
-    expect(lesson.cues[1].scene).toBe('glb');
     expect(lesson.durationMs).toBe(expected0 + expected1 + estimateSpeechMs(text2));
 
     expect(lesson.chapters[0].startMs).toBe(0);
-    expect(lesson.chapters[0].scene).toBe('ohm');
+    expect(lesson.chapters[0].scene).toBe('glb');
     expect(lesson.chapters[1].startMs).toBe(expected0);
     expect(lesson.chapters[1].scene).toBe('glb');
     expect(lesson.chapters.every((c, i, arr) => i === 0 || c.startMs > arr[i - 1].startMs)).toBe(true);
   });
 
-  it('восстанавливает главы по сменам сцен, если ИИ их не прислал', () => {
+  it('если ИИ не прислал главы — создаёт одну главу glb', () => {
     const { lesson } = sanitizeVideoDraft(
       draft([
-        { text: 'Сила тока в цепи и закон Ома.', scene: 'ohm' },
-        { text: 'Звук гитары и частота колебаний.', scene: 'sound' },
-        { text: 'Снова разберём электрическую цепь и сопротивление.', scene: 'ohm' },
-      ]),
+        { text: 'Теплопроводность и конвекция в быту.', scene: 'glb', assetId: 'm1' },
+        { text: 'Излучение и примеры теплообмена.', scene: 'glb', assetId: 'm1' },
+      ], { assets: [{ id: 'm1', title: 'Термометр', url: 'https://example.com/t.glb' }] }),
       params,
     );
-    expect(lesson.chapters.map((c) => c.scene)).toEqual(['ohm', 'sound', 'ohm']);
+    expect(lesson.chapters).toHaveLength(1);
     expect(lesson.chapters[0].startMs).toBe(0);
-    expect(lesson.chapters.every((c, i, arr) => i === 0 || c.startMs > arr[i - 1].startMs)).toBe(true);
+    expect(lesson.chapters[0].scene).toBe('glb');
   });
 
-  it('чинит интерактив: quiz, boardProblem, notebook, telemetry, ohmTriangle, pauseForLab', () => {
+  it('чинит интерактив: quiz, boardProblem, notebook, telemetry; лишние поля сцен убирает', () => {
     const { lesson, repairs } = sanitizeVideoDraft(
       draft([
         {
           id: 'c1',
-          text: 'Проверим понимание закона Ома.',
-          scene: 'ohm',
-          quiz: { id: 'q1', question: 'Чему равен ток?', options: ['2 А', '5 А'], correctIndex: 7, explanation: 'I = U / R' },
-          boardProblem: { id: 'bp1', title: 'Задача', condition: 'U=12 В, R=6 Ом', steps: [{ label: 'Дано', text: 'U=12, R=6' }] },
-          notebook: { heading: 'Закон Ома', body: 'I = U / R' },
+          text: 'Проверим понимание удельной теплоёмкости.',
+          scene: 'glb',
+          assetId: 'm1',
+          quiz: { id: 'q1', question: 'В чём измеряется c?', options: ['Дж/(кг·°С)', 'Дж/кг'], correctIndex: 7, explanation: 'Единица c — Дж/(кг·°С).' },
+          boardProblem: { id: 'bp1', title: 'Задача', condition: 'm=2 кг, Δt=10 °C', steps: [{ label: 'Дано', text: 'm=2, Δt=10' }] },
+          notebook: { heading: 'Удельная теплоёмкость', body: 'Q = c m Δt' },
           telemetry: [
-            { label: 'I', value: '2', unit: 'А' },
-            { label: 'U', value: '12', unit: 'В' },
+            { label: 'c', value: '4200', unit: 'Дж/(кг·°С)' },
+            { label: 'm', value: '2', unit: 'кг' },
             { label: '', value: '1' },
-            { label: 'R', value: '6', unit: 'Ом' },
-            { label: 'P', value: '24', unit: 'Вт' },
-            { label: 'Q', value: '10', unit: 'Дж' },
+            { label: 'Δt', value: '10', unit: '°C' },
+            { label: 'Q', value: '84', unit: 'кДж' },
+            { label: 'Q2', value: '100', unit: 'Дж' },
           ],
           ohmTriangle: { mode: 'findX' },
           pauseForLab: true,
           fxVariant: 'nonsense',
+          fxFrom: 0,
+          fxTo: 2,
         },
-      ]),
+      ], { assets: [{ id: 'm1', title: 'Термометр', url: 'https://example.com/t.glb' }] }),
       params,
     );
 
     const cue = lesson.cues[0];
+    expect(cue.scene).toBe('glb');
     expect(cue.quiz?.correctIndex).toBe(1);
     expect(cue.boardProblem).toBeUndefined();
-    expect(cue.notebook?.heading).toBe('Закон Ома');
+    expect(cue.notebook?.heading).toBe('Удельная теплоёмкость');
     expect(cue.pauseForNote).toBe(true);
     expect(cue.telemetry?.length).toBe(4);
-    expect(cue.ohmTriangle?.mode).toBe('overview');
-    expect(cue.pauseForLab).toBe(true);
-    expect(cue.labId).toBe('ohm-wire');
-    expect(cue.fxVariant).toBeUndefined();
+    expect(cue.fxTo).toBe(1);
+    expect(Object.keys(cue)).not.toContain('ohmTriangle');
+    expect(Object.keys(cue)).not.toContain('pauseForLab');
+    expect(Object.keys(cue)).not.toContain('fxVariant');
     expect(repairs.length).toBeGreaterThan(0);
   });
 

@@ -344,7 +344,7 @@ export function buildAssetManifestPrompt(topic: string, subject: string): string
       lines.push(`  • id="${m.id}"${loc} | "${m.title}" | dims=${dims} | url="${m.glb || ''}"`);
     }
   } else {
-    lines.push('- Индекс моделей ещё не синхронизирован: используй встроенные офлайн-сцены "sound", "ohm", "rocket", "collision", "field" (либо не выдумывай несуществующие GLB URL).');
+    lines.push('- Индекс моделей ещё не синхронизирован: используй только реальные id/url из паспортов выше (не выдумывай модели и ссылки; встроенных сцен нет).');
   }
 
   return lines.join('\n');

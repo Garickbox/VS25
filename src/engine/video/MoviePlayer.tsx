@@ -13,16 +13,13 @@ import {
   sliceCueAtTime,
 } from './videoClock';
 import { VideoStage3D } from './fx3d/VideoStage3D';
-import type { OhmLabOverride } from './fx3d/ohmCircuitScene';
 import type { CameraHudState, CameraRigHandle } from './fx3d/cameraRig';
 import { SubtitleAndHud } from './overlays/SubtitleAndHud';
 import { CinemaHud } from './overlays/CinemaHud';
 import { BoardProblemOverlay } from './overlays/BoardProblemOverlay';
 import { NotebookDrawer } from './overlays/NotebookDrawer';
-import { OhmTriangleOverlay } from './overlays/OhmTriangleOverlay';
 import { NotebookPauseOverlay } from './overlays/NotebookPauseOverlay';
-import { OhmLabOverlay } from './overlays/OhmLabOverlay';
-import { CollisionLabOverlay, QuizPauseOverlay } from './overlays/InteractiveLabAndQuiz';
+import { QuizPauseOverlay } from './overlays/InteractiveLabAndQuiz';
 
 interface MoviePlayerProps {
   lesson: VideoLesson;
@@ -41,11 +38,8 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
   const [notebookOpen, setNotebookOpen] = useState(false);
   const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
   const [notePauseCueId, setNotePauseCueId] = useState<string | null>(null);
-  const [labOpen, setLabOpen] = useState(false);
-  const [labMode, setLabMode] = useState<'circuit' | 'wire'>('circuit');
   const [answeredQuizzes, setAnsweredQuizzes] = useState<Record<string, boolean>>({});
   const [seenNotes, setSeenNotes] = useState<Record<string, boolean>>({});
-  const [visitedLabs, setVisitedLabs] = useState<Record<string, boolean>>({});
   const [activeWordIdx, setActiveWordIdx] = useState(0);
   const [camHud, setCamHud] = useState<CameraHudState>({
     shotLabel: 'ПЛАН 1 · ОБЩИЙ',
@@ -59,8 +53,6 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
   const playingRef = useRef(false);
   const scrubbingRef = useRef(false);
   const phaseRef = useRef(0);
-  const variantRef = useRef('');
-  const ohmOverrideRef = useRef<OhmLabOverride | null>(null);
   const genIdRef = useRef(1);
   const speedRef = useRef(speed);
   const lastCueIdxRef = useRef(-1);
@@ -77,7 +69,6 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
   const syncVisualRefs = useCallback((t: number) => {
     const active = findActiveCue(lesson, t);
     phaseRef.current = computeFxPhase(active.cue, t);
-    variantRef.current = active.cue.fxVariant ?? '';
   }, [lesson]);
 
   useEffect(() => { syncVisualRefs(timeMs); }, [timeMs, syncVisualRefs]);
@@ -140,13 +131,6 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
         setActiveQuizId(c.quiz.id);
         return;
       }
-      if (c.pauseForLab && !visitedLabs[c.id]) {
-        setPlaying(false);
-        setLabMode(c.labId === 'ohm-wire' ? 'wire' : 'circuit');
-        setLabOpen(true);
-        setVisitedLabs((prev) => ({ ...prev, [c.id]: true }));
-        return;
-      }
 
       if (idx + 1 < lesson.cues.length) {
         playFromTime(lesson.cues[idx + 1].startMs);
@@ -159,7 +143,7 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
         onFinish?.(Math.round((rightQ / totalQ) * 100), lesson.cues.length, lesson.cues.length);
       }
     });
-  }, [lesson, syncVisualRefs, answeredQuizzes, seenNotes, visitedLabs, onFinish]);
+  }, [lesson, syncVisualRefs, answeredQuizzes, seenNotes, onFinish]);
 
   useEffect(() => {
     if (!playing || scrubbingRef.current) return;
@@ -238,7 +222,6 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
 
   const localProg = Math.min(1, Math.max(0, (timeMs - cue.startMs) / Math.max(1, cue.endMs - cue.startMs)));
   const activeQuiz = activeQuizId ? lesson.cues.find((c) => c.quiz?.id === activeQuizId)?.quiz ?? null : null;
-  const isOhmLesson = useMemo(() => lesson.cues.some((x) => x.scene === 'ohm'), [lesson]);
   const notePauseCue = notePauseCueId ? lesson.cues.find((c) => c.id === notePauseCueId) ?? null : null;
   const allNoteCues = useMemo(() => lesson.cues.filter((c) => c.notebook), [lesson]);
   const notePauseIdx = notePauseCue ? allNoteCues.findIndex((c) => c.id === notePauseCue.id) + 1 : 0;
@@ -246,12 +229,8 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#040714', color: '#f8fafc', overflow: 'hidden', userSelect: 'none' }}>
       <VideoStage3D
-        sceneId={cue.scene}
         asset={cue.assetId ? lesson.assets?.find((a) => a.id === cue.assetId) ?? { id: cue.assetId } : lesson.assets?.[0] ?? null}
-        assets={lesson.assets ?? null}
         phaseRef={phaseRef}
-        variantRef={variantRef}
-        ohmOverrideRef={ohmOverrideRef}
         cameraHandleRef={cameraHandleRef}
         onHudState={setCamHud}
       />
@@ -281,7 +260,6 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
         </div>
       </div>
 
-      {cue.ohmTriangle && !cue.boardProblem && <OhmTriangleOverlay mode={cue.ohmTriangle.mode} caption={cue.ohmTriangle.caption} />}
       {cue.boardProblem && <BoardProblemOverlay problem={cue.boardProblem} localProgress={localProg} />}
       <SubtitleAndHud cue={cue} activeWordIndex={activeWordIdx} chapterTitle={chapter.title} showSubtitles={showSubs} />
 
@@ -295,7 +273,7 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
                 style={{
                   position: 'absolute', left: `${(m.timeMs / lesson.durationMs) * 100}%`, top: 0,
                   width: 4, height: 6, borderRadius: 2, transform: 'translateX(-50%)',
-                  background: m.kind === 'quiz' ? '#fbbf24' : m.kind === 'lab' ? '#34d399' : m.kind === 'problem' ? '#a78bfa' : '#38bdf8',
+                  background: m.kind === 'quiz' ? '#fbbf24' : m.kind === 'problem' ? '#a78bfa' : '#38bdf8',
                 }}
               />
             ))}
@@ -327,7 +305,6 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <button onClick={() => { setPlaying(false); stopSpeech(); setLabMode(cue.labId === 'ohm-wire' ? 'wire' : 'circuit'); setLabOpen(true); }} style={pillBtn(labOpen)}>Лаба</button>
             <button onClick={cycleSpeed} style={pillBtn(false)}>{speed}×</button>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: '#94a3b8' }}>
               <Volume2 size={14} /> 2 голоса
@@ -351,25 +328,6 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
           totalNotes={Math.max(1, allNoteCues.length)}
           onContinue={resumeAfterNotePause}
         />
-      )}
-      {labOpen && (
-        isOhmLesson ? (
-          <OhmLabOverlay
-            initialMode={labMode}
-            overrideRef={ohmOverrideRef}
-            onContinue={() => {
-              setLabOpen(false);
-              setPlaying(true);
-              playFromTime(Math.min(lesson.durationMs - 200, cue.endMs));
-            }}
-          />
-        ) : (
-          <CollisionLabOverlay onContinue={() => {
-            setLabOpen(false);
-            setPlaying(true);
-            playFromTime(Math.min(lesson.durationMs - 200, cue.endMs));
-          }} />
-        )
       )}
       {activeQuiz && (
         <QuizPauseOverlay

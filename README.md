@@ -3,11 +3,11 @@
 Офлайн-first Android-приложение: **React 19 + TypeScript 5.8 + Vite 8 + Capacitor 6 + Three.js 0.188 + Zod 4 + Vitest 5**.
 Озвучка — **системный Android TTS** (`android.speech.tts.TextToSpeech`): RuVoice, Silero, RHVoice, Google Offline, Vocalizer. Sherpa-ONNX/Piper в сборке нет.
 
-В APK **нет встроенных `.glb`-моделей**: все 3D-модели внешние (облачные URL из `lesson.assets[]` / каталога `VS25-assets` либо локальный кэш в `Download/vs25/models/`). Поэтому APK лёгкий, а уроки могут использовать тысячи моделей.
+**В приложении нет встроенных сцен и вшитых 3D-моделей.** Единственная 3D-сцена — `glb`: она показывает внешнюю `.glb`-модель, которую ИИ выбирает по паспортам каталога и записывает в `lesson.assets[]` (облачный URL). В APK моделей нет; при желании скрипт скачивает выбранные модели в локальную папку `Download/vs25/models/<id>.glb` для офлайна.
 
 ---
 
-## Как всё работает (от запуска до фильма)
+## Как всё работает
 
 ### 1. Точка входа и экраны
 
@@ -17,123 +17,100 @@
 |---|---|
 | `CatalogScreen` | Список уроков (`getAllLessons()`), импорт `.json/.zip`, подключение папки `Download/vs25`, запуск плеера. |
 | `GenerateScreen` | Генерация урока через LLM: план + слайд-урок (`generateLessonMulti`) или **интерактивный 3D-фильм** (`generateVideoLesson`). |
-| `ProfilesScreen` | Профили учеников/учителя, PIN (SHA-256 с солью), выбор роли. |
+| `ProfilesScreen` | Профили учеников/учителя, PIN (SHA-256 с солью), роли. |
 | `ProgressScreen` | Попытки, оценки, журнал, экспорт CSV, синк в PocketBase. |
 | `SettingsScreen` | Провайдеры LLM и ключи, системный голос TTS, база моделей (`syncRemoteAssetIndex`). |
 
-Уроки бывают двух форматов:
-
-- **`vs25-video-v1`** — современный «фильм»: `cues` (реплики), `chapters`, `assets`, 3D-сцены, интерактив. Плеер — `MoviePlayer.tsx`.
-- **`schemaVersion: 1`** — классический слайд-урок (OpenMAIC): `slides[].actions[]`, `scene3d`. Плеер — `Player.tsx` + `src/engine/core/*`.
-
-`CatalogScreen` сам выбирает плеер: `isVideoLesson(json)` → `MoviePlayer`, иначе `Player`.
+Уроки двух форматов: **`vs25-video-v1`** (видеоурок-фильм, плеер `MoviePlayer.tsx`) и **`schemaVersion: 1`** (классический слайд-урок, плеер `Player.tsx` + `src/engine/core/*`). `CatalogScreen` выбирает плеер по `isVideoLesson(json)`.
 
 ### 2. Плеер видеоурока (`src/engine/video/`)
 
-`MoviePlayer.tsx` — ядро интерактивного фильма:
+`MoviePlayer.tsx`:
 
-1. Текущее время `timeMs` → `findActiveCue` находит активную реплику (`cue`) и `findActiveChapter` — главу.
-2. Озвучка: `ttsService.speakAndAwait(text, voiceId, speed, genId, …, onProgress)` → системный TTS; `sliceCueAtTime` режет фразу по словам при перемотке; прогресс речи двигает `timeMs` и подсветку слов.
-3. `computeFxPhase(cue, timeMs)` → `phaseRef` (0..1) и `variantRef = cue.fxVariant` → `VideoStage3D` каждый кадр вызывает `current.update(phase, variant)` и `rig.applyShot(...)`.
-4. `VideoStage3D` монтирует сцену по `cue.scene` + `asset` (для `glb` это `lesson.assets.find(a => a.id === cue.assetId)`, иначе `assets[0]`).
-5. Оверлеи интерактива: `SubtitleAndHud` (субтитры, KaTeX-формула, telemetry), `BoardProblemOverlay`, `NotebookPauseOverlay`, `NotebookDrawer`, `OhmTriangleOverlay`, `OhmLabOverlay` / `CollisionLabOverlay`, `QuizPauseOverlay`, `CinemaHud`.
+1. `timeMs` → `findActiveCue` / `findActiveChapter` находят активную реплику и главу.
+2. Озвучка: `ttsService.speakAndAwait(...)` → системный TTS; `sliceCueAtTime` режет фразу по словам при перемотке; прогресс речи двигает `timeMs` и подсветку слов.
+3. `computeFxPhase(cue, timeMs)` → `phaseRef` (0..1) → `VideoStage3D` каждый кадр вызывает `glbScene.update(phase)` и `rig.applyShot(...)`.
+4. `VideoStage3D` монтирует `buildGlbScene(scene, asset)` по `assetId` активной реплики (`lesson.assets.find(a => a.id === cue.assetId)`; если `assetId` нет — первый asset).
+5. Интерактивные оверлеи: `SubtitleAndHud` (субтитры, KaTeX-формула, telemetry), `BoardProblemOverlay`, `NotebookPauseOverlay` / `NotebookDrawer`, `QuizPauseOverlay`, `CinemaHud`.
 
 Время реплик — оценочное (`estimateSpeechMs(text) = max(3200, words × 465)`), при генерации пересчитывается автоматически.
 
-### 3. Шесть 3D-сцен (`src/engine/video/fx3d/`)
+### 3. Единственная 3D-сцена — `glb` (`src/engine/video/fx3d/glbScene.ts`)
 
-Реестр сцен и допустимых `fxVariant` — `src/engine/video/videoScenes.ts`.
+- Загружает `.glb` через `resolveModelSource(assetId, asset.url)` (локальный кэш → URL урока → индекс каталога).
+- Автоматически центрирует и масштабирует модель по bounding box (`scale = 3.6 / maxDim`), ставит на пол (`min.y → 0`), опираясь на `asset.position` и `asset.yGroundOffset`, если они заданы.
+- Плавно облетает модель камерой: угол зависит от фазы `fxFrom → fxTo` (0..1).
+- **Zero-Glare:** рендер напрямую (`renderer.render(scene, camera)`), без Bloom и EffectComposer; `toneMappingExposure = 0.90`, `scene.environmentIntensity = 0.34`; у материалов `envMapIntensity = 0.28`, `roughness >= 0.48`, `metalness <= 0.45`.
+- Камера (`cameraRig.ts`): `ShotSpec` (не `CameraShot`), pinch/колесо/орбита/двойной тап, `freeDist >= 1.6` (минимальная дистанция 1.4).
+- `dispose()` освобождает геометрии, материалы, текстуры и удаляет дерево из сцены.
 
-| `scene` | Что показывает | `fxVariant` |
-|---|---|---|
-| `glb` | Одна внешняя `.glb`-модель из `lesson.assets[]` (обязателен `assetId`). | — |
-| `sound` | Акустическая студия: 4 модели в одном кадре (гитара + 6 струн, колонка, саксофон, осциллограф с CRT). Офлайн, без `assets`. | `wide`, `pluck`, `standing`, `harmonic`, `airwave`, `speaker`, `sax`, `oscilloscope`, `wavelength`, `chord`, `finale` |
-| `ohm` | Лаборатория Закона Ома: источник, ключ, лампа, реостат, амперметр, вольтметр, носители заряда. Офлайн, без `assets`. | `wide`, `wire_section`, `wire_thin`, `wire_thick`, `wire_long`, `wire_material`, `wire_compare`, `switch_open`, `switch_close`, `power`, `ohm_sweep`, `rheostat`, `high_r`, `bulb_dim`, `low_r`, `bulb_bright`, `bulb`, `short_circuit`, `ammeter`, `voltmeter`, `current_flow`, `triangle`, `board` |
-| `rocket` | Процедурный старт ракеты, пламя, выход на орбиту. | `separation` |
-| `collision` | Упругий/неупругий удар тележек (сохранение импульса). | `elastic`, `inelastic` |
-| `field` | 3D-поле импульса силы `F(t)`. | `soft`, `sharp` |
-
-**Zero-Glare:** для `glb`, `sound`, `ohm` рендер идёт напрямую (`renderer.render(scene, camera)` без `EffectComposer`/`UnrealBloomPass`), `toneMappingExposure = 0.90`, `scene.environmentIntensity = 0.34`; у GLB-материалов `envMapIntensity = 0.28`, `roughness >= 0.48`. Bloom оставлен только процедурным сценам (`rocket`, `collision`, `field`).
-
-Камера (`cameraRig.ts`): `ShotSpec` (не `CameraShot`), pinch/колесо/орбита/двойной тап, макро-дистанция `freeDist >= 1.6`. Каждая сцена реализует `dispose()`.
+Встроенных сцен `sound`, `ohm`, `rocket`, `collision`, `field` и их оверлеев (`OhmLabOverlay`, `OhmTriangleOverlay`, `CollisionLabOverlay`) больше нет.
 
 ### 4. Интерактив в видеоуроке
 
-Любое из полей можно ставить на реплику `cues[]`:
+Поля реплики `cues[]`:
 
 | Поле | Что делает |
 |---|---|
-| `quiz: { id, question, options[3–4], correctIndex, explanation, wrongHints? }` | Пауза-тест после озвучки; проверяет понимание. |
+| `quiz: { id, question, options[3–4], correctIndex, explanation, wrongHints? }` | Пауза-тест после озвучки. |
 | `boardProblem: { id, title, condition, steps[≥2] }` | Пошаговый разбор задачи у доски (`label`, `text`, `tex?`, `highlight?: normal/given/si/hint/key/warn`). |
 | `notebook: { id, heading, body, tex? }` + `pauseForNote: true` | Стоп-кадр «Запиши в тетрадь» с ожиданием ученика. |
 | `formula: { tex, caption? }` | KaTeX-формула на HUD (если нет `boardProblem`). |
 | `telemetry: [{ label, value, unit? }]` | Карточки величин (до 4 на реплику). |
-| `ohmTriangle: { mode: overview/findI/findU/findR, caption? }` | Интерактивный треугольник Ома (SVG). |
-| `pauseForLab: true` + `labId: "ohm-wire" \| "ohm-circuit"` | Пауза-лаборатория: для уроков с `ohm` — пульт стенда Ома, иначе лаборатория тележек. |
-| `fxFrom` / `fxTo` | Фаза анимации сцены 0..1 (плавная перемотка). |
+| `fxFrom` / `fxTo` | Фаза облёта модели камерой 0..1. |
 
-### 5. Модели: облако + локальный кэш
+### 5. Модели: только облако + локальный кэш
 
-Порядок в `resolveModelSource(assetId, fallbackUrl)` (`src/services/assetCatalogService.ts`):
+Все `.glb` — внешние. В уроке они перечислены в `assets[]` (`id`, `title`, `url` — обычно `https://cdn.mint.gg/owned-artifacts/...` из открытого каталога Mint CC0).
 
-1. **Локальный кэш:** `Download/vs25/models/<id>.glb` — если папка `vs25` уже подключена и просканирована. Файл читается в base64 → `Blob URL`, который кэшируется в `blobUrlCache`.
-2. **URL из урока:** `lesson.assets[].url` (обычно облачный CDN: Mint CC0, Polyfork CC BY 4.0, three.js, model-viewer).
-3. **Индекс каталога:** `indexModelsCache` (модели из `VS25-assets` / живого Mint).
+`resolveModelSource(assetId, fallbackUrl)` (`src/services/assetCatalogService.ts`):
 
-Все модели **облачные**: в APK они не лежат. Модель скачивается один раз при первом показе сценой (`GLTFLoader`), повторные/параллельные запросы того же `assetId` дедуплицируются `inFlightCache` в `resolveModelSource`; локальный blob-URL живёт в `blobUrlCache`. Cloud-URL дополнительно кэшируется HTTP-кэшем WebView.
+1. **Локальный кэш:** `Download/vs25/models/<id>.glb` (если папка `vs25` подключена и просканирована). Файл читается в base64 → `Blob URL`, кэшируется в `blobUrlCache`.
+2. **URL из урока:** `lesson.assets[].url`.
+3. **Индекс каталога:** `indexModelsCache` (Mint/VS25-assets).
 
-**Как заполняется папка моделей (офлайн-кэш):**
+Параллельные запросы одного `assetId` дедуплицируются `inFlightCache`. Облачная модель скачивается один раз при первом показе сценой, дальше работает HTTP-кэш WebView.
 
-- Пользователь/скрипт кладёт файлы в `/storage/emulated/0/Download/vs25/models/<id>.glb` (имя файла без `.glb` = `id` модели; он должен совпадать с `assetId` в уроке или `id` в индексе).
-- В `Download/vs25/assets/` можно положить `catalog_index.json` / `catalog.json` (модели + sections).
-- Кнопка подключения папки (`pickVs25Folder`) даёт SAF-доступ; `BackupStorageHelper.scanVs25Folder` рекурсивно (до 3 уровней) собирает `.json`, `.zip`, `.html`, `.glb`; `registerLocalScan` строит `localEntryMap` по именам `.glb`, читает локальный индекс и сохраняет список id в `localStorage` (`vs25.assetCatalog.localModels.v1`).
-- В настройках `syncRemoteAssetIndex` тянет индекс `VS25-assets` (до ~13 876 моделей, при недоступности — живой каталог Mint CC0).
+**Скрипт загрузки моделей урока в локальную папку:**
 
-Для генерации ИИ получает **до 24 паспорта** моделей (`buildAssetManifestPrompt`): `id`, название, габариты, `url`, метку `[LOCAL]`, плюс гид по всем 6 сценам и `fxVariant`.
+```bash
+node scripts/download-lesson-models.mjs                 # public/lessons/heat-capacity-8kl.json → Download/vs25/models
+node scripts/download-lesson-models.mjs <lesson.json> [папка] [--force] [--dry-run]
+```
+
+Скрипт берёт `assets[]`, проверяет сигнатуру `glTF` и сохраняет файлы как `<id>.glb`. После этого в приложении подключите папку `Download/vs25` (SAF), `registerLocalScan` проиндексирует модели, и урок пойдёт офлайн.
+
+**Как заполняется папка моделей:** вручную/скриптом в `/storage/emulated/0/Download/vs25/models/<id>.glb` (имя файла = `id` модели), каталог `Download/vs25/assets/catalog_index.json` — по желанию. `pickVs25Folder` даёт SAF-доступ; `BackupStorageHelper.scanVs25Folder` рекурсивно (до 3 уровней) собирает `.json`, `.zip`, `.html`, `.glb`; `registerLocalScan` строит `localEntryMap`. В настройках `syncRemoteAssetIndex` тянет каталог Mint (`LIVE_MINT_URL`).
 
 ### 6. Генерация интерактивного фильма (LLM)
 
 `GenerateScreen` → `generateVideoLesson(p, s, onProgress)`:
 
-1. `buildAssetManifestPrompt(topic, subject)` — гид по сценам + паспорта моделей.
-2. `buildVideoLessonPrompt(p, manifest)` — промпт «режиссёра»: 12–16 реплик, 4–6 глав, минимум 3 сцены, интерактив (quiz/boardProblem/notebook/formula/telemetry/лаборатория), строгий JSON `vs25-video-v1`.
-3. `callLlm` (`llmClient.ts`: OpenAI-совместимые провайдеры Custom/DeepSeek/Kilo и Gemini, авто-fallback по моделям, очистка `<think>`).
-4. `extractJsonObject(raw)` — снимает markdown-обёртку, вырезает `{…}`, чинит висячие запятые.
-5. `sanitizeVideoDraft(obj, {topic, subject, grade})` (`videoLessonRepair.ts`) — **авторемонт**:
-   - тайминги `startMs/endMs` пересчитываются по `estimateSpeechMs`;
-   - недопустимые сцены (`cartoon` и т.п.) → `glb` с моделью из `assets[]`, подобранной по словам реплики, либо офлайн-сцена по теме (`ohm`/`sound`/`collision`/`field`/`rocket`);
-   - `glb` без `assetId` получает модель из `assets[]`; неизвестный `assetId` снимается; `glb` без моделей откатывается в офлайн-сцену;
-   - `assets`: битые url отбрасываются, дубликаты удаляются, неиспользуемые модели вычищаются;
-   - главы выравниваются по `startMs` реплик (первая всегда 0), при отсутствии — строятся по сменам сцен;
-   - `quiz.correctIndex` зажимается в диапазон, `boardProblem` с <2 шагами отбрасывается, `notebook` автоматически включает `pauseForNote`, `telemetry` обрезается до 4, `ohmTriangle.mode` нормализуется, `fxVariant` вне списка сцены убирается;
-   - `pauseForLab` для сцены `ohm` получает `labId: "ohm-wire"`.
-6. `validateVideoLesson` (Zod). Если JSON не разобрался или реплик нет — **одна повторная попытка**: LLM получает текст ошибки и прошлый ответ с просьбой исправить целиком.
-7. Результат: `saveExternalLesson(vid, …)` (локальный список) + `exportLessonToVs25(vid)` (файл в `Download/vs25`).
+1. `buildAssetManifestPrompt(topic, subject)` — гид по сцене `glb` + до 24 паспорта моделей (`id`, название, габариты, `url`, `[LOCAL]`).
+2. `buildVideoLessonPrompt(p, manifest)` — промпт «режиссёра»: 12–16 реплик, 4–6 глав, только `scene: "glb"` с `assetId` из `assets[]`, минимум 6 разных моделей, обязательный интерактив (quiz/boardProblem/notebook/formula/telemetry), строгий JSON.
+3. `callLlm` (Custom/DeepSeek/Kilo/Gemini, авто-fallback, очистка `<think>`).
+4. `extractJsonObject` — снимает markdown, вырезает `{…}`, чинит висячие запятые.
+5. `sanitizeVideoDraft` (`videoLessonRepair.ts`) — авторемонт: тайминги по `estimateSpeechMs`; недопустимые сцены (`cartoon`, `ohm`, `sound`, `rocket`, …) → `glb`; подбор `assetId` из `assets[]` по тексту реплики; битые url/дубликаты/неиспользуемые модели вычищаются; главы выравниваются по `startMs` реплик; `quiz.correctIndex` зажимается; `boardProblem` с <2 шагами отбрасывается; `notebook` включает `pauseForNote`; `telemetry` ≤4; удалённые поля встроенных сцен (`fxVariant`, `ohmTriangle`, `pauseForLab`) отбрасываются.
+6. `validateVideoLesson` (Zod). При ошибке парсинга/пустых `cues` — одна повторная попытка с текстом ошибки.
+7. `saveExternalLesson` + `exportLessonToVs25` (файл в `Download/vs25`).
 
-Пример: `astro-max-ep1.json` со сценой `"cartoon"` раньше не проходил валидацию — после ремонта каждая реплика получает `glb` + подходящую модель из его `assets[]` по словам реплики, либо офлайн-сцену.
+Готовый пример: [public/lessons/heat-capacity-8kl.json](public/lessons/heat-capacity-8kl.json) — «Удельная теплоёмкость: почему вода греется медленно», физика 8 класс (Перышкин): 47 реплик, 8 глав, 29,8 мин, 19 облачных моделей, 11 квизов, 9 задач у доски, 7 конспектов с `pauseForNote`.
 
 ### 7. TTS
 
-`ttsService.ts`:
-
-- Нативный путь: `VS25Native.initTts/speak/stop/pause/resume` → `TtsEngineManager.kt` (системный `TextToSpeech`, выбор движка/голоса, `pitchSemitones`, `speed`, `deHiss`). События `started/progress/completed/cancelled/error` приходят через `ttsEvent`.
-- Web-путь (браузер): `speechSynthesis` с оценкой длительности.
-- Двухголосая озвучка: `resolveVoiceForSpeaker('teacher' | 'student', …)` — разные голос/питч/скорость, настраивается в `Settings → Звук`.
-- `preprocessForSpeech`: формулы/сокращения/`[УЧИТЕЛЬ]` → естественная речь.
-- `MoviePlayer` останавливает речь при размонтировании (`useEffect(() => () => stopSpeech(), …)`).
-- `TtsEngineManager.speak/stop` синхронизированы (`synchronized(this)`), чтобы `speak → stop → speak` не давал двойной голос.
+`ttsService.ts`: нативный путь `VS25Native.initTts/speak/stop/pause/resume` → `TtsEngineManager.kt` (системный `TextToSpeech`); web-путь — `speechSynthesis`. Двухголосая озвучка учитель/ученик (`resolveVoiceForSpeaker`), `preprocessForSpeech`, остановка речи при размонтировании `MoviePlayer`, `synchronized(this)` вокруг `speak/stop`.
 
 ### 8. Android и CI
 
-- `capacitor.config.ts`: `appId ru.vs25.school`, `webDir dist`, `androidScheme https`, `allowMixedContent false`. `webContentsDebuggingEnabled` = `false` по умолчанию; для отладки: `VS25_WEBVIEW_DEBUG=1 npx cap sync android`.
-- `android-native/`: `MainActivity.kt`, `VS25NativePlugin.kt` (мост TTS/SAF/секреты/логи/отладочный сервер), `TtsEngineManager.kt`, `BackupStorageHelper.kt` (SAF `Download/vs25`, сохранение), `SecurePrefsHelper.kt` (`EncryptedSharedPreferences` AES256_GCM), `Vs25Logger.kt`, `DebugHttpServer.kt` (порт 17342, стартует **только в debug**).
-- `scripts/prepare-android.mjs`: `cap add android` при необходимости, копирует `android-native/*.kt` в пакет, патчит `build.gradle` (Kotlin, signingConfig из env, documentfile/security-crypto/nanohttpd) и `AndroidManifest.xml` (INTERNET, TTS queries), затем `cap sync`.
-- `.github/workflows/build-apk.yml`: Node 22 + Java 17 + Android 34; `npm ci` → `npm test` → `npm run lint` → `npm run build` → `prepare-android.mjs` → keystore из GitHub Secrets (`VS25_KEYSTORE_BASE64`, `VS25_KEYSTORE_PASSWORD`, `VS25_KEY_ALIAS`, `VS25_KEY_PASSWORD`) → `gradlew assembleRelease` → `apksigner verify` → артефакт и GitHub Release (`latest`).
+- `capacitor.config.ts`: `appId ru.vs25.school`, `webDir dist`, `androidScheme https`, `allowMixedContent false`. `webContentsDebuggingEnabled = false` по умолчанию; для отладки: `VS25_WEBVIEW_DEBUG=1 npx cap sync android`.
+- `android-native/`: `MainActivity.kt`, `VS25NativePlugin.kt`, `TtsEngineManager.kt`, `BackupStorageHelper.kt` (SAF `Download/vs25`), `SecurePrefsHelper.kt` (`EncryptedSharedPreferences`), `Vs25Logger.kt`, `DebugHttpServer.kt` (порт 17342, стартует только в debug по `ApplicationInfo.FLAG_DEBUGGABLE`).
+- `scripts/prepare-android.mjs`: `cap add android`, копирует `android-native/*.kt`, патчит `build.gradle` и `AndroidManifest.xml`, `cap sync`.
+- `.github/workflows/build-apk.yml`: Node 22 + Java 17 + Android 34; `npm ci` → `npm test` → `npm run lint` → `npm run build` → `prepare-android.mjs` → keystore из GitHub Secrets (`VS25_KEYSTORE_BASE64`, `VS25_KEYSTORE_PASSWORD`, `VS25_KEY_ALIAS`, `VS25_KEY_PASSWORD`) → `gradlew assembleRelease` → `apksigner verify` → артефакт и GitHub Release `latest`.
 
 ### 9. Хранение ключей LLM
 
-- **Android:** `apiKey`, `customApiKey`, `kiloApiKey`, `geminiApiKey` пишутся через `VS25Native.setSecret` в `EncryptedSharedPreferences`; в `localStorage` — с пустыми ключами. Гидратация — `hydrateSecureSettings()` при старте (`App.tsx`).
-- **Web (браузер):** ключи лежат в `localStorage` в открытом виде (ограничение браузера; не запускать на общих устройствах).
+- **Android:** `apiKey`, `customApiKey`, `kiloApiKey`, `geminiApiKey` — в `EncryptedSharedPreferences` через `VS25Native.setSecret`; в `localStorage` — пустые. Гидратация — `hydrateSecureSettings()`.
+- **Web:** ключи в `localStorage` в открытом виде.
 
 ---
 
@@ -143,33 +120,27 @@
 src/
   screens/                  # Каталог, Генерация, Профили, Прогресс, Настройки
   services/
-    assetCatalogService.ts  # Индекс моделей, resolveModelSource, промпт паспортов + гид сцен
-    videoLessonRepair.ts    # Авторемонт сырого ответа ИИ → валидный vs25-video-v1
+    assetCatalogService.ts  # Индекс моделей, resolveModelSource, промпт паспортов
+    videoLessonRepair.ts    # Авторемонт ответа ИИ → валидный vs25-video-v1 (только glb)
     folderPackService.ts    # Импорт папок/архивов уроков, локальное сканирование .glb
-    lessonGenerator.ts      # Промпты и генерация видеоуроков (vs25-video-v1) и слайд-уроков
+    lessonGenerator.ts      # Промпты и генерация видеоуроков и слайд-уроков
     ttsService.ts           # Системный TTS (натив + Web Speech)
-    settings.ts             # Настройки LLM/TTS, секреты через VS25Native
-    llmClient.ts            # Вызовы Custom/DeepSeek/Kilo/Gemini + авто-fallback
-    progress.ts / profiles.ts / journalSyncService.ts
-    infourokImporter.ts     # Импорт текста со страницы Инфоурока
-    logger.ts / nativeBridge.ts / speechPreprocessor.ts / lessonCompiler.ts / aiCatalog.ts
+    settings.ts / llmClient.ts / progress.ts / profiles.ts / journalSyncService.ts / logger.ts / nativeBridge.ts / speechPreprocessor.ts / lessonCompiler.ts / infourokImporter.ts / aiCatalog.ts
   engine/
     video/
-      videoSchema.ts        # Zod-схема vs25-video-v1, estimateSpeechMs
-      videoScenes.ts        # Реестр 6 сцен и fxVariant (для промпта и авторемонта)
+      videoSchema.ts        # Zod-схема vs25-video-v1 (scene только 'glb'), estimateSpeechMs
+      videoScenes.ts        # Реестр сцены glb (без встроенных сцен)
       videoClock.ts         # Таймлайн, маркеры, главы, срезы фраз
       MoviePlayer.tsx       # Плеер интерактивного видеоурока
       fx3d/
-        VideoStage3D.tsx    # WebGL, профили света (zero-glare), bloom только для симуляций
+        VideoStage3D.tsx    # WebGL, Zero-Glare (exposure 0.90, env 0.34), без Bloom
         cameraRig.ts        # ShotSpec, авто/свободная камера, pinch/колесо, макро >= 1.6
-        glbScene.ts         # Одиночная внешняя GLB-модель
-        soundWavesScene.ts  # 4 модели в акустической студии
-        ohmCircuitScene.ts  # 3D-лаборатория Закона Ома
-        rocketScene.ts / collisionScene.ts / fieldScene.ts
+        glbScene.ts         # Внешняя GLB-модель: авто-fit, облёт камерой, dispose
     core/                   # Движок классических слайд-уроков (schemaVersion: 1)
   lessons/index.ts          # Объединение external + generated уроков
-android-native/             # Kotlin-плагин и хелперы (копируются prepare-android.mjs)
-public/lessons/             # Уроки-примеры: energy-that-sounds-9kl.json (флагманский 30-мин фильм), impulse-rocket-10kl.json
+android-native/             # Kotlin-плагин и хелперы
+public/lessons/             # heat-capacity-8kl.json — флагманский 30-мин фильм (8 класс)
+scripts/download-lesson-models.mjs  # Скачивание моделей урока в Download/vs25/models
 ```
 
 ## Разработка и проверка
@@ -178,10 +149,11 @@ public/lessons/             # Уроки-примеры: energy-that-sounds-9kl.
 npm install
 npm run dev          # локальный сервер (порт 3000)
 npm run lint         # tsc --noEmit
-npm test             # vitest run (в т.ч. videoLessonRepair.test.ts)
+npm test             # vitest run
 npm run build        # vite build
+node scripts/download-lesson-models.mjs --dry-run   # какие модели урока будут скачаны
 ```
 
-Тесты покрывают: движок слайдов (`engine.test.ts`), компилятор DSL (`lessonCompiler.test.ts`), видеоурок (`videoEngine.test.ts`), настройки TTS (`ttsSettings.test.ts`) и авторемонт сценария ИИ (`videoLessonRepair.test.ts`).
+Тесты: движок слайдов, компилятор DSL, видеоурок, настройки TTS, авторемонт сценария ИИ, флагманский урок «Удельная теплоёмкость».
 
 Сборка Android APK запускается GitHub Actions при пуше в `main`.

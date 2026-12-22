@@ -255,7 +255,7 @@ ${manifest}
 - 12–16 реплик (cues); чередуй speaker: "teacher" и "student" (живой диалог, ученик задаёт вопросы).
 - 20–45 слов в реплике; startMs/endMs заполни последовательно (сервер пересчитает их точно по озвучке), а chapters привязывай к startMs первой реплики главы.
 - 4–6 глав (chapters); startMs главы = startMs её первой реплики, scene главы = scene этой реплики.
-- Это ФИЛЬМ, а не слайд-шоу: минимум 3 разные сцены за урок и разные планы fxVariant; у glb-реплик — разные assetId.
+- Это ФИЛЬМ: каждая реплика показывает свою .glb-модель или новый ракурс (fxFrom/fxTo); минимум 6 разных моделей за урок.
 
 ИНТЕРАКТИВ (встроить в фильм обязательно):
 - 1–2 quiz: {"id":"q1","question":"…","options":["…","…","…"],"correctIndex":0,"explanation":"…","wrongHints":["…"]}
@@ -263,16 +263,13 @@ ${manifest}
 - 1–2 notebook с pauseForNote: true: {"id":"n1","heading":"…","body":"…","tex":"…"}
 - formula (KaTeX) на 2–4 ключевых репликах: {"tex":"…","caption":"…"}
 - telemetry (1–3 показателя) на 2–4 репликах: [{"label":"…","value":"…","unit":"…"}]
-- Если тема про электричество/Закон Ома: используй сцены "ohm" с fxVariant из гида выше, ohmTriangle:{"mode":"overview|findI|findU|findR","caption":"…"}, pauseForLab: true и labId: "ohm-wire" (или "ohm-circuit").
-- Если тема про механику/импульс: используй "collision", "field" или "rocket", а для лаборатории pauseForLab: true.
 - Интерактив ставь на РАЗНЫЕ реплики (не всё в одну).
 
 ПРАВИЛА 3D-СЦЕН:
-- scene строго из списка: "glb", "sound", "ohm", "rocket", "collision", "field". Других значений (например "cartoon") НЕТ.
-- "glb" — одна внешняя .glb-модель: у реплики ОБЯЗАТЕЛЬНЫ scene:"glb" и assetId из assets[]. Используй ТОЛЬКО id и url из паспортов моделей выше; НЕ выдумывай модели и ссылки.
-- Каждую использованную glb-модель перечисли в assets[]: {"id":"…","title":"…","url":"…"} (url копируй точно из паспорта).
-- "sound", "ohm", "rocket", "collision", "field" — встроенные офлайн-сцены, assets[] для них не нужны.
-- fxVariant бери только из списка для соответствующей сцены (гид выше).
+- Единственная допустимая сцена: "glb". Встроенных сцен и вшитых моделей нет; "sound", "ohm", "rocket", "collision", "field", "cartoon" запрещены.
+- У каждой реплики ОБЯЗАТЕЛЬНЫ scene:"glb" и assetId из assets[]. Используй ТОЛЬКО id и url из паспортов моделей выше; НЕ выдумывай модели и ссылки.
+- Каждую использованную модель перечисли в assets[]: {"id":"…","title":"…","url":"…"} (url копируй точно из паспорта).
+- fxFrom/fxTo задавай в диапазоне 0..1, чтобы камера плавно облетала модель (разные ракурсы).
 
 ФОРМАТ ОТВЕТА: верни ТОЛЬКО валидный JSON (без markdown, без комментариев) строго по схеме "vs25-video-v1":
 {
@@ -349,7 +346,7 @@ export async function generateVideoLesson(
   const repairPrompt = `Прошлый ответ не удалось превратить в валидный видеоурок vs25-video-v1.
 Ошибка: ${first.error ?? 'неизвестная'}
 
-Верни ТОЛЬКО полный валидный JSON vs25-video-v1 без markdown. Соблюдай: сцены только "glb"|"sound"|"ohm"|"rocket"|"collision"|"field"; у glb-реплик assetId из assets[] с реальными id/url из паспортов; 12–16 реплик; 4–6 глав; 1–2 quiz, 1–2 boardProblem, 1–2 notebook с pauseForNote, formula и telemetry.
+Верни ТОЛЬКО полный валидный JSON vs25-video-v1 без markdown. Соблюдай: сцена только "glb"; у каждой реплики assetId из assets[] с реальными id/url из паспортов; 12–16 реплик; 4–6 глав; 1–2 quiz, 1–2 boardProblem, 1–2 notebook с pauseForNote, formula и telemetry.
 
 Прошлый ответ (исправь его целиком):
 ${raw.slice(0, 8000)}`;

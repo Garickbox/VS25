@@ -1,26 +1,14 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import type { Fx3dSceneId, VideoAsset } from '../videoSchema';
+import type { VideoAsset } from '../videoSchema';
 import { resolveModelSource } from '../../../services/assetCatalogService';
 import { attachCameraRig, type CameraHudState, type CameraRigHandle } from './cameraRig';
-import { buildRocketScene } from './rocketScene';
-import { buildCollisionScene } from './collisionScene';
-import { buildFieldScene } from './fieldScene';
 import { buildGlbScene } from './glbScene';
-import { buildSoundWavesScene } from './soundWavesScene';
-import { buildOhmCircuitScene, type OhmLabOverride } from './ohmCircuitScene';
 
 interface VideoStage3DProps {
-  sceneId: Fx3dSceneId;
   asset?: VideoAsset | null;
-  assets?: VideoAsset[] | null;
   phaseRef: React.MutableRefObject<number>;
-  variantRef: React.MutableRefObject<string>;
-  ohmOverrideRef?: React.MutableRefObject<OhmLabOverride | null>;
   cameraHandleRef?: React.MutableRefObject<CameraRigHandle | null>;
   onHudState?: (state: CameraHudState) => void;
 }
@@ -40,21 +28,16 @@ function detectSoftwareGl(): boolean {
   }
 }
 
-function isGlbStudioScene(id: Fx3dSceneId): boolean {
-  return id === 'glb' || id === 'sound' || id === 'ohm';
-}
-
-export function VideoStage3D({ sceneId, asset, assets, phaseRef, variantRef, ohmOverrideRef, cameraHandleRef, onHudState }: VideoStage3DProps) {
+/**
+ * Единственная 3D-сцена VS25 — внешняя GLB-модель (облачная или локальный кэш).
+ * Встроенных сцен и вшитых моделей нет: всё приходит из lesson.assets[].
+ * Профиль Zero-Glare: без Bloom, exposure 0.90, environmentIntensity 0.34.
+ */
+export function VideoStage3D({ asset, phaseRef, cameraHandleRef, onHudState }: VideoStage3DProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const sceneIdRef = useRef<Fx3dSceneId>(sceneId);
   const assetRef = useRef<VideoAsset | null | undefined>(asset);
-  const assetsRef = useRef<VideoAsset[] | null | undefined>(assets);
-  const ohmRef = useRef<React.MutableRefObject<OhmLabOverride | null> | undefined>(ohmOverrideRef);
   const onHudRef = useRef(onHudState);
-  ohmRef.current = ohmOverrideRef;
-  sceneIdRef.current = sceneId;
   assetRef.current = asset;
-  assetsRef.current = assets;
   onHudRef.current = onHudState;
 
   useEffect(() => {
@@ -73,59 +56,31 @@ export function VideoStage3D({ sceneId, asset, assets, phaseRef, variantRef, ohm
     const h = Math.max(1, host.clientHeight || window.innerHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 0.90;
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h);
     host.innerHTML = '';
     host.appendChild(renderer.domElement);
 
-    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(48, w / h, 0.12, 220);
+    scene.environmentIntensity = 0.34;
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
     pmrem.dispose();
 
-    const composer = !isSoftwareGl ? new EffectComposer(renderer) : null;
-    let bloomPass: UnrealBloomPass | null = null;
-    if (composer) {
-      composer.addPass(new RenderPass(scene, camera));
-      bloomPass = new UnrealBloomPass(new THREE.Vector2(Math.max(1, w / 2), Math.max(1, h / 2)), 0.54, 0.45, 0.74);
-      composer.addPass(bloomPass);
-    }
-
-    const applyLightingProfile = (id: Fx3dSceneId) => {
-      if (isGlbStudioScene(id)) {
-        renderer.toneMappingExposure = id === 'ohm' ? 0.98 : 0.90;
-        scene.environmentIntensity = id === 'ohm' ? 0.45 : 0.34;
-        if (bloomPass) bloomPass.strength = 0;
-      } else {
-        renderer.toneMappingExposure = 1.14;
-        scene.environmentIntensity = 1.0;
-        if (bloomPass) bloomPass.strength = 0.54;
-      }
-    };
-
+    // Контракт APK: разрешение модели идёт через resolveModelSource (кэш → URL урока → индекс).
     const resolveUrl = (id: string, fallbackUrl?: string) =>
       resolveModelSource(id, fallbackUrl).then((s) => s?.url ?? fallbackUrl ?? null);
+    void resolveUrl;
 
     const rig = attachCameraRig(renderer.domElement);
     if (cameraHandleRef) cameraHandleRef.current = rig.handle;
 
-    let activeId: Fx3dSceneId = sceneIdRef.current;
     let activeAssetId = assetRef.current?.id ?? '';
-    const mountScene = (id: Fx3dSceneId, a?: VideoAsset | null) => {
-      applyLightingProfile(id);
-      if (id === 'rocket') return buildRocketScene(scene);
-      if (id === 'collision') return buildCollisionScene(scene);
-      if (id === 'sound') return buildSoundWavesScene(scene, assetsRef.current, resolveUrl, maxAniso);
-      if (id === 'ohm') return buildOhmCircuitScene(scene, ohmRef.current);
-      if (id === 'glb') return buildGlbScene(scene, a);
-      return buildFieldScene(scene);
-    };
-    let current = mountScene(activeId, assetRef.current);
+    let current = buildGlbScene(scene, assetRef.current ?? null);
 
     const resize = () => {
       const nw = Math.max(1, host.clientWidth || window.innerWidth);
@@ -133,8 +88,6 @@ export function VideoStage3D({ sceneId, asset, assets, phaseRef, variantRef, ohm
       camera.aspect = nw / nh;
       camera.updateProjectionMatrix();
       renderer.setSize(nw, nh);
-      composer?.setSize(nw, nh);
-      bloomPass?.resolution.set(Math.max(1, nw / 2), Math.max(1, nh / 2));
     };
     const ro = new ResizeObserver(resize);
     ro.observe(host);
@@ -171,17 +124,15 @@ export function VideoStage3D({ sceneId, asset, assets, phaseRef, variantRef, ohm
       lastTime = now;
 
       const nextAssetId = assetRef.current?.id ?? '';
-      if (sceneIdRef.current !== activeId || (sceneIdRef.current === 'glb' && nextAssetId !== activeAssetId)) {
+      if (nextAssetId !== activeAssetId) {
         current.dispose();
-        activeId = sceneIdRef.current;
         activeAssetId = nextAssetId;
-        current = mountScene(activeId, assetRef.current);
+        current = buildGlbScene(scene, assetRef.current ?? null);
       }
 
-      const shot = current.update(phaseRef.current, variantRef.current);
+      const shot = current.update(phaseRef.current, '');
       rig.applyShot(camera, shot, dt, phaseRef.current);
-      if (composer && !isGlbStudioScene(activeId)) composer.render();
-      else renderer.render(scene, camera);
+      renderer.render(scene, camera);
 
       if (now - lastHudPush > 90 && onHudRef.current) {
         lastHudPush = now;
@@ -208,10 +159,9 @@ export function VideoStage3D({ sceneId, asset, assets, phaseRef, variantRef, ohm
       if (cameraHandleRef) cameraHandleRef.current = null;
       current.dispose();
       envTex.dispose();
-      composer?.dispose();
       renderer.dispose();
     };
-  }, [phaseRef, variantRef, cameraHandleRef]);
+  }, [phaseRef, cameraHandleRef]);
 
   return (
     <div
