@@ -17,7 +17,10 @@ function stageKeyOf(stage: StageSpec): string {
   const props = stage.props
     .map((p) => `${p.asset.id}:${p.asset.url ?? ''}:${(p.position ?? []).join(',')}:${(p.rotation ?? []).join(',')}:${p.scale ?? ''}:${p.spin ?? ''}:${p.bob ?? ''}`)
     .join(';');
-  return `${hero}|${props}|${stage.effect ?? ''}|${stage.cameraPreset ?? ''}`;
+  const actions = (stage.actions ?? [])
+    .map((a) => `${a.at}:${a.kind}:${a.target ?? ''}:${Array.isArray(a.to) ? a.to.join(',') : a.to ?? ''}:${a.amplitude ?? ''}:${a.duration ?? ''}`)
+    .join(';');
+  return `${hero}|${props}|${stage.effect ?? ''}|${stage.cameraPreset ?? ''}|${stage.timeOfDay ?? ''}|${stage.weather ?? ''}|${actions}`;
 }
 
 function detectSoftwareGl(): boolean {

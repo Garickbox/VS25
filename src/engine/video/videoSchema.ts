@@ -58,6 +58,19 @@ const SceneIdSchema = z.enum(['glb']);
 
 export const CUE_EFFECTS = ['none', 'steam', 'embers', 'sparks', 'cold', 'heat'] as const;
 export const CAMERA_PRESETS = ['orbit', 'wide', 'closeup', 'low', 'top'] as const;
+export const TIME_OF_DAY = ['dawn', 'day', 'sunset', 'dusk', 'night'] as const;
+export const WEATHERS = ['clear', 'clouds', 'fog', 'snow', 'rain'] as const;
+export const CUE_ACTION_KINDS = ['move', 'rotate', 'scale', 'pulse', 'glow', 'shake'] as const;
+
+/** Событие сцены: на фазе at (0..1) модель-цель (hero / prop-0 / prop-1 …) совершает действие. */
+export const CueActionSchema = z.object({
+  at: z.number().min(0).max(1),
+  target: z.string().optional(),
+  kind: z.enum(CUE_ACTION_KINDS),
+  to: z.union([z.number(), z.tuple([z.number(), z.number(), z.number()])]).optional(),
+  amplitude: z.number().optional(),
+  duration: z.number().min(0).max(1).optional(),
+});
 
 /** Дополнительный реквизит сцены — внешняя модель из lesson.assets[] с позицией на сцене. */
 export const VideoPropSchema = z.object({
@@ -86,6 +99,12 @@ export const VideoCueSchema = z.object({
   effect: z.enum(CUE_EFFECTS).optional(),
   /** План камеры: orbit, wide, closeup, low, top. */
   cameraPreset: z.enum(CAMERA_PRESETS).optional(),
+  /** Время суток (процедурный фон): dawn, day, sunset, dusk, night. */
+  timeOfDay: z.enum(TIME_OF_DAY).optional(),
+  /** Погода/атмосфера фона: clear, clouds, fog, snow, rain. */
+  weather: z.enum(WEATHERS).optional(),
+  /** События-взаимодействия моделей в пределах реплики (фаза 0..1). */
+  actions: z.array(CueActionSchema).max(8).optional(),
   /** Фаза движения камеры вокруг модели (0..1) — плавная кинематографичная перемотка. */
   fxFrom: z.number().min(0).max(1).optional(),
   fxTo: z.number().min(0).max(1).optional(),
@@ -121,6 +140,9 @@ export const VideoLessonSchema = z.object({
 });
 
 export type VideoAsset = z.infer<typeof VideoAssetSchema>;
+export type VideoCueAction = z.infer<typeof CueActionSchema>;
+export type TimeOfDay = (typeof TIME_OF_DAY)[number];
+export type Weather = (typeof WEATHERS)[number];
 export type VideoFormula = z.infer<typeof VideoFormulaSchema>;
 export type BoardProblem = z.infer<typeof BoardProblemSchema>;
 export type VideoQuiz = z.infer<typeof VideoQuizSchema>;

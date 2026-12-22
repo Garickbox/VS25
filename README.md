@@ -42,6 +42,8 @@
 - Загружает героя (`assetId`) и до 5 реквизитов (`props`: `assetId`, `position [x,y,z]`, `rotation`, `scale`, `spin` рад/с, `bob`) — всё это внешние облачные `.glb` из `lesson.assets[]`.
 - Автоматически центрирует и масштабирует каждую модель по bounding box (герой `3.2 / maxDim`, реквизит `2.0 / maxDim`), ставит на пол (`min.y → 0`), учитывает `asset.position` и `asset.yGroundOffset`.
 - Процедурные эффекты сцены (`effect`): `steam` (пар), `embers` (искры костра), `sparks`, `cold` (снежная дымка), `heat` (тепловая рябь) — частицы на CanvasTexture, без вшитых моделей.
+- **Живой фон (`timeOfDay`, `weather`):** процедурное небо (рассвет/день/закат/сумерки/ночь), солнце/луна, звёзды (Points), облака-спрайты с дрейфом, силуэты хвойного леса, туман, снег/дождь — всё рисуется кодом, без файлов.
+- **События-взаимодействия (`actions`):** до 8 действий на реплику с фазой `at` (0..1), целью `hero`/`prop-0`…/`all`, видом `move`/`rotate`/`scale`/`pulse`/`glow`/`shake`, параметрами `to`/`amplitude`/`duration`; модели реагируют на происходящее (пульс, свечение, подъём, дрожь).
 - Планы камеры (`cameraPreset`): `orbit`, `wide`, `closeup`, `low`, `top`; движение задаёт фаза `fxFrom → fxTo` (0..1).
 - Подиум сцены, сетка, туман, HemisphereLight + key/rim свет (без Bloom).
 - **Zero-Glare:** рендер напрямую (`renderer.render(scene, camera)`), без Bloom и EffectComposer; `toneMappingExposure = 0.90`, `scene.environmentIntensity = 0.34`; у материалов `envMapIntensity = 0.28`, `roughness >= 0.48`, `metalness <= 0.45`.
@@ -64,6 +66,9 @@
 | `props: [{ assetId, position?, rotation?, scale?, spin?, bob? }]` | Реквизит сцены: до 5 внешних моделей рядом с героем. |
 | `effect: 'steam' \| 'embers' \| 'sparks' \| 'cold' \| 'heat' \| 'none'` | Процедурный эффект сцены. |
 | `cameraPreset: 'orbit' \| 'wide' \| 'closeup' \| 'low' \| 'top'` | Монтажный план камеры. |
+| `timeOfDay: 'dawn' \| 'day' \| 'sunset' \| 'dusk' \| 'night'` | Время суток процедурного фона. |
+| `weather: 'clear' \| 'clouds' \| 'fog' \| 'snow' \| 'rain'` | Погода/атмосфера фона. |
+| `actions: [{ at, target?, kind, to?, amplitude?, duration? }]` | События-взаимодействия моделей: `move`, `rotate`, `scale`, `pulse`, `glow`, `shake`. |
 | `fxFrom` / `fxTo` | Фаза движения камеры 0..1. |
 
 ### 5. Модели: только облако + локальный кэш
@@ -94,10 +99,10 @@ node scripts/download-lesson-models.mjs <lesson.json> [папка] [--force] [--
 `GenerateScreen` → `generateVideoLesson(p, s, onProgress)`:
 
 1. `buildAssetManifestPrompt(topic, subject)` — гид по сцене `glb` + до 24 паспорта моделей (`id`, название, габариты, `url`, `[LOCAL]`).
-2. `buildVideoLessonPrompt(p, manifest)` — промпт «режиссёра»: 12–16 реплик, 4–6 глав, только `scene: "glb"` с `assetId` из `assets[]`, постановочные сцены (`props` 1–3 реквизита, `effect`, `cameraPreset`), минимум 6 разных моделей, обязательный интерактив (quiz/boardProblem/notebook/formula/telemetry), строгий JSON.
+2. `buildVideoLessonPrompt(p, manifest)` — промпт «режиссёра»: 12–16 реплик, 4–6 глав, только `scene: "glb"` с `assetId` из `assets[]`, постановочные сцены (`props` 1–3 реквизита, `effect`, `cameraPreset`, `timeOfDay`, `weather`, `actions` 1–3 события на реплику), минимум 6 разных моделей, обязательный интерактив (quiz/boardProblem/notebook/formula/telemetry), строгий JSON.
 3. `callLlm` (Custom/DeepSeek/Kilo/Gemini, авто-fallback, очистка `<think>`).
 4. `extractJsonObject` — снимает markdown, вырезает `{…}`, чинит висячие запятые.
-5. `sanitizeVideoDraft` (`videoLessonRepair.ts`) — авторемонт: тайминги по `estimateSpeechMs`; недопустимые сцены (`cartoon`, `ohm`, `sound`, `rocket`, …) → `glb`; подбор `assetId` из `assets[]` по тексту реплики; чистка `props` (неизвестные модели убираются, координаты приводятся к `[x,y,z]`); валидация `effect` и `cameraPreset`; битые url/дубликаты/неиспользуемые модели вычищаются; главы выравниваются по `startMs` реплик; `quiz.correctIndex` зажимается; `boardProblem` с <2 шагами отбрасывается; `notebook` включает `pauseForNote`; `telemetry` ≤4.
+5. `sanitizeVideoDraft` (`videoLessonRepair.ts`) — авторемонт: тайминги по `estimateSpeechMs`; недопустимые сцены → `glb`; подбор `assetId` из `assets[]` по тексту реплики; чистка `props`; валидация `effect`, `cameraPreset`, `timeOfDay`, `weather` и `actions` (неизвестные виды и `at` вне 0..1 убираются, координаты — в `[x,y,z]`); битые url/дубликаты/неиспользуемые модели вычищаются; главы выравниваются по `startMs` реплик; `quiz.correctIndex` зажимается; `boardProblem` с <2 шагами отбрасывается; `notebook` включает `pauseForNote`; `telemetry` ≤4.
 6. `validateVideoLesson` (Zod). При ошибке парсинга/пустых `cues` — одна повторная попытка с текстом ошибки.
 7. `saveExternalLesson` + `exportLessonToVs25` (файл в `Download/vs25`).
 
@@ -148,6 +153,7 @@ src/
 android-native/             # Kotlin-плагин и хелперы
 public/lessons/             # heat-capacity-8kl.json — флагманский 30-мин фильм (8 класс)
 scripts/download-lesson-models.mjs  # Скачивание моделей урока в Download/vs25/models
+scripts/inspect-glb.mjs             # Инспектор GLB: меши, материалы, анимации, габариты (до выбора модели)
 ```
 
 ## Разработка и проверка

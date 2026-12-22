@@ -130,6 +130,34 @@ describe('Флагманский интерактивный фильм-урок 
     expect(presets.has('closeup')).toBe(true);
   });
 
+  it('живой фон и события-взаимодействия: среда меняется по ходу фильма, модели реагируют', () => {
+    const lesson = validateVideoLesson(raw);
+    const times = new Set(lesson.cues.map((c) => c.timeOfDay).filter(Boolean));
+    expect(times.has('dawn')).toBe(true);
+    expect(times.has('day')).toBe(true);
+    expect(times.has('night')).toBe(true);
+    const weathers = new Set(lesson.cues.map((c) => c.weather).filter(Boolean));
+    expect(weathers.has('clear')).toBe(true);
+    expect(weathers.size).toBeGreaterThanOrEqual(3);
+    for (const cue of lesson.cues) {
+      expect(cue.timeOfDay, `реплика ${cue.id} без времени суток`).toBeTruthy();
+      expect(cue.weather, `реплика ${cue.id} без погоды`).toBeTruthy();
+      expect((cue.actions?.length ?? 0), `реплика ${cue.id} без событий (модели статичны)`).toBeGreaterThanOrEqual(1);
+      for (const a of cue.actions ?? []) {
+        expect(a.at).toBeGreaterThanOrEqual(0);
+        expect(a.at).toBeLessThanOrEqual(1);
+        if (a.target && a.target !== 'all' && a.target !== 'hero') {
+          const m = /^prop-(\d+)$/.exec(a.target);
+          expect(m, `реплика ${cue.id}: неизвестная цель ${a.target}`).not.toBeNull();
+          expect(Number(m![1])).toBeLessThan(cue.props?.length ?? 0);
+        }
+      }
+    }
+    const kinds = new Set(lesson.cues.flatMap((c) => (c.actions ?? []).map((a) => a.kind)));
+    expect(kinds.size).toBeGreaterThanOrEqual(4);
+    expect((lesson.cues.find((c) => c.id === 'c1')?.actions ?? []).length).toBeGreaterThan(0);
+  });
+
   it('чередует роли учителя и ученика', () => {
     const lesson = validateVideoLesson(raw);
     const teachers = lesson.cues.filter((c) => c.speaker === 'teacher').length;

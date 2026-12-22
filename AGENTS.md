@@ -24,7 +24,7 @@
 - `src/engine/video/videoClock.ts` — таймлайн, главы, маркеры (`quiz`, `problem`, `notebook`), `sliceCueAtTime`, `computeFxPhase`.
 - `src/engine/video/MoviePlayer.tsx` — проигрыватель: двухголосый TTS, субтитры, задачи у доски, конспект с `pauseForNote`, квизы, перемотка. Передаёт в `VideoStage3D` только `asset` (по `cue.assetId`) и `phaseRef`.
 - `src/engine/video/fx3d/VideoStage3D.tsx` — WebGL-обвязка: Zero-Glare, облёт камеры; монтирует `glbScene`.
-- `src/engine/video/fx3d/glbScene.ts` — единственная сцена: герой + реквизит (`props`), автоцентрирование/масштаб по bounding box (герой `3.2 / maxDim`, реквизит `2.0 / maxDim`), `spin`/`bob`, процедурные эффекты (`steam`/`embers`/`sparks`/`cold`/`heat`), планы камеры (`orbit`/`wide`/`closeup`/`low`/`top`), `resolveModelSource(asset.id, asset.url)`, `dispose()`.
+- `src/engine/video/fx3d/glbScene.ts` — единственная сцена: герой + реквизит (`props`), автоцентрирование/масштаб по bounding box (герой `3.2 / maxDim`, реквизит `2.0 / maxDim`), `spin`/`bob`, процедурные эффекты (`steam`/`embers`/`sparks`/`cold`/`heat`), планы камеры (`orbit`/`wide`/`closeup`/`low`/`top`), **живой фон** (`timeOfDay`, `weather`: небо, солнце/луна, звёзды, облака, лес, туман, снег/дождь) и **события** (`actions`: move/rotate/scale/pulse/glow/shake по цели hero/prop-N/all), `resolveModelSource(asset.id, asset.url)`, `dispose()`.
 - `src/engine/video/fx3d/cameraRig.ts` — `ShotSpec`, жесты, авто/свободная камера, зум; порог `freeDist >= 1.6`.
 - `src/engine/video/overlays/` — `BoardProblemOverlay`, `NotebookPauseOverlay`, `NotebookDrawer`, `SubtitleAndHud`, `CinemaHud`, `QuizPauseOverlay` (`InteractiveLabAndQuiz.tsx`).
 - `src/services/assetCatalogService.ts` — индекс, `resolveModelSource(id, fallbackUrl)` (локальный кэш → `lesson.assets[].url` → индекс; `inFlightCache` дедуплицирует параллельные загрузки), `buildAssetManifestPrompt()` (до 24 паспортов + гид по сцене `glb`), `syncRemoteAssetIndex` (Mint CC0).
@@ -32,6 +32,7 @@
 - `src/services/lessonGenerator.ts` — генератор через LLM. `buildVideoLessonPrompt()` — промпт «режиссёра интерактивного 3D-фильма» (12–16 реплик, 4–6 глав, только `glb` + `assetId` из `assets[]`, ≥6 разных моделей, quiz/boardProblem/notebook/formula/telemetry, строгий JSON). `generateVideoLesson()` → `callLlm` → `extractJsonObject` → `sanitizeVideoDraft` → `validateVideoLesson`; при ошибке одна повторная попытка с текстом ошибки.
 - `src/services/folderPackService.ts` — импорт папок и сканирование локальных `.glb` (`registerLocalScan`).
 - `scripts/download-lesson-models.mjs` — скачивает `assets[]` урока в `Download/vs25/models/<id>.glb` (проверяет сигнатуру `glTF`, поддерживает `--dry-run`, `--force`).
+- `scripts/inspect-glb.mjs` — инспектор GLB по URL/файлу: меши, материалы, анимации, вершины/треугольники, габариты (полезно изучить модель до включения в урок).
 - `public/lessons/heat-capacity-8kl.json` — флагманский 30-минутный урок «Удельная теплоёмкость» (8 класс, Перышкин): только `glb`, 19 облачных моделей, 11 квизов, 9 задач у доски, 7 конспектов.
 
 ## 4. Как правильно создавать новые видеоуроки (`vs25-video-v1`)

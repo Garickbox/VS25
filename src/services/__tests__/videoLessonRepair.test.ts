@@ -246,6 +246,52 @@ describe('sanitizeVideoDraft — glb-only: сырой ответ ИИ превр
     expect(repairs.join('\n')).toMatch(/fisheye/);
   });
 
+  it('чинит среду и события: timeOfDay, weather, actions', () => {
+    const { lesson, repairs } = sanitizeVideoDraft(
+      draft([
+        {
+          id: 'c1',
+          text: 'Костёр и котёл: события сцены.',
+          scene: 'glb',
+          assetId: 'm-fire',
+          props: [{ assetId: 'm-pot', position: [1.8, 0, 0.3] }],
+          timeOfDay: 'sunset',
+          weather: 'snow',
+          actions: [
+            { at: 0.3, target: 'prop-0', kind: 'pulse', amplitude: 0.08, duration: 0.4 },
+            { at: 2, target: 'hero', kind: 'glow', amplitude: 0.5 },
+            { at: 0.5, target: 'hero', kind: 'teleport', to: [0, 1, 0] },
+          ],
+        },
+        {
+          id: 'c2',
+          text: 'Недопустимая среда должна быть отброшена.',
+          scene: 'glb',
+          assetId: 'm-fire',
+          timeOfDay: 'mars',
+          weather: 'lava',
+          actions: [{ at: 0.2, kind: 'move', to: [0, 0.5, 0], duration: 0.4 }],
+        },
+      ], {
+        assets: [
+          { id: 'm-fire', title: 'Костёр', url: 'https://example.com/fire.glb' },
+          { id: 'm-pot', title: 'Котёл', url: 'https://example.com/pot.glb' },
+        ],
+      }),
+      params,
+    );
+    expect(lesson.cues[0].timeOfDay).toBe('sunset');
+    expect(lesson.cues[0].weather).toBe('snow');
+    expect(lesson.cues[0].actions).toHaveLength(1);
+    expect(lesson.cues[0].actions?.[0]).toMatchObject({ kind: 'pulse', target: 'prop-0', at: 0.3 });
+    expect(lesson.cues[1].timeOfDay).toBeUndefined();
+    expect(lesson.cues[1].weather).toBeUndefined();
+    expect(lesson.cues[1].actions?.[0]).toMatchObject({ kind: 'move', at: 0.2, to: [0, 0.5, 0] });
+    expect(repairs.join('\n')).toMatch(/teleport/);
+    expect(repairs.join('\n')).toMatch(/mars/);
+    expect(repairs.join('\n')).toMatch(/lava/);
+  });
+
   it('падает с понятной ошибкой, если ИИ не прислал ни одной реплики', () => {
     expect(() => sanitizeVideoDraft(draft([], {}), params)).toThrow(/ни одной реплики/);
   });

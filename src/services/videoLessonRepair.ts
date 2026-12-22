@@ -1,6 +1,9 @@
 import {
   CAMERA_PRESETS,
+  CUE_ACTION_KINDS,
   CUE_EFFECTS,
+  TIME_OF_DAY,
+  WEATHERS,
   estimateSpeechMs,
   validateVideoLesson,
   type VideoAsset,
@@ -374,6 +377,43 @@ export function sanitizeVideoDraft(raw: unknown, p: VideoRepairParams): VideoRep
     const presetRaw = text(c.cameraPreset);
     const cameraPreset = (CAMERA_PRESETS as readonly string[]).includes(presetRaw) ? presetRaw : undefined;
     if (presetRaw && !cameraPreset) repairs.push(`${label}: план камеры «${presetRaw}» недопустим — убран`);
+    const todRaw = text(c.timeOfDay);
+    const timeOfDay = (TIME_OF_DAY as readonly string[]).includes(todRaw) ? todRaw : undefined;
+    if (todRaw && !timeOfDay) repairs.push(`${label}: время суток «${todRaw}» недопустимо — убрано`);
+    const weatherRaw = text(c.weather);
+    const weather = (WEATHERS as readonly string[]).includes(weatherRaw) ? weatherRaw : undefined;
+    if (weatherRaw && !weather) repairs.push(`${label}: погода «${weatherRaw}» недопустима — убрана`);
+
+    const actions: Array<Record<string, unknown>> = [];
+    if (Array.isArray(c.actions)) {
+      for (const rawAct of c.actions) {
+        if (!isObj(rawAct) || actions.length >= 8) continue;
+        const kind = text(rawAct.kind);
+        if (!(CUE_ACTION_KINDS as readonly string[]).includes(kind)) {
+          if (kind) repairs.push(`${label}: действие «${kind}» недопустимо — убрано`);
+          continue;
+        }
+        const at = num(rawAct.at);
+        if (at === undefined || at < 0 || at > 1) {
+          if (at !== undefined) repairs.push(`${label}: действие «${kind}» с at=${at} вне 0..1 — убрано`);
+          continue;
+        }
+        const action: Record<string, unknown> = { at: clamp01(at), kind };
+        const target = text(rawAct.target);
+        if (target) action.target = target;
+        const toNum = num(rawAct.to);
+        if (toNum !== undefined) action.to = toNum;
+        else {
+          const t3 = tuple3(rawAct.to);
+          if (t3) action.to = t3;
+        }
+        const amp = num(rawAct.amplitude);
+        if (amp !== undefined) action.amplitude = amp;
+        const dur = num(rawAct.duration);
+        if (dur !== undefined) action.duration = clamp01(dur);
+        actions.push(action);
+      }
+    }
 
     const cue: Record<string, unknown> = {
       id: cueId,
@@ -387,6 +427,9 @@ export function sanitizeVideoDraft(raw: unknown, p: VideoRepairParams): VideoRep
     if (props.length > 0) cue.props = props;
     if (effect) cue.effect = effect;
     if (cameraPreset) cue.cameraPreset = cameraPreset;
+    if (timeOfDay) cue.timeOfDay = timeOfDay;
+    if (weather) cue.weather = weather;
+    if (actions.length > 0) cue.actions = actions;
 
     const fxFrom = num(c.fxFrom);
     const fxTo = num(c.fxTo);

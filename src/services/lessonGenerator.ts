@@ -257,6 +257,8 @@ ${manifest}
 - 4–6 глав (chapters); startMs главы = startMs её первой реплики, scene главы = scene этой реплики.
 - Это ФИЛЬМ, а НЕ ВЫСТАВКА МОДЕЛЕЙ: в кадре — главная модель (assetId) и 1–3 реквизита (props) из assets[], расставленные по сцене (position [x,y,z] в метрах, scale, spin рад/с, bob). Примеры: костёр + котёл, чайник + кружка, две колбы рядом, кирпич + термометр.
 - Используй effect: "steam" | "embers" | "sparks" | "cold" | "heat" | "none" и cameraPreset: "orbit" | "wide" | "closeup" | "low" | "top" — меняй эффекты и планы камеры от реплики к реплике.
+- Атмосфера: timeOfDay: "dawn"|"day"|"sunset"|"dusk"|"night" и weather: "clear"|"clouds"|"fog"|"snow"|"rain" — фон должен жить и меняться по ходу фильма (утро → день → ночь).
+- Взаимодействие актёров: actions: до 8 событий на реплику {at:0..1, target:"hero"|"prop-0"|"prop-1"|"all", kind:"move"|"rotate"|"scale"|"pulse"|"glow"|"shake", to: число или [x,y,z], amplitude?, duration?} — 1–3 события обязательно на реплику (например, prop-0 "pulse", hero "glow", prop-1 "move" [0,0.6,0]).
 - Минимум 6 разных моделей за урок; каждая использованная модель (герой или реквизит) должна быть в assets[].
 
 ИНТЕРАКТИВ (встроить в фильм обязательно):
@@ -297,6 +299,9 @@ ${manifest}
       "props": [ { "assetId": "id-реквизита", "position": [-1.8, 0, 0.4], "scale": 1, "spin": 0.35 } ],
       "effect": "steam",
       "cameraPreset": "wide",
+      "timeOfDay": "day",
+      "weather": "clear",
+      "actions": [ { "at": 0.25, "target": "prop-0", "kind": "pulse", "amplitude": 0.08, "duration": 0.3 }, { "at": 0.5, "target": "hero", "kind": "glow", "amplitude": 0.6, "duration": 0.4 } ],
       "fxFrom": 0,
       "fxTo": 1,
       "formula": { "tex": "p = m v", "caption": "Импульс" },

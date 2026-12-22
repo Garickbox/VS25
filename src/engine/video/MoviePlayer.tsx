@@ -246,7 +246,15 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
         };
       })
       .filter((p): p is StagePropSpec => p !== null);
-    return { hero, props, effect: cue.effect, cameraPreset: cue.cameraPreset };
+    return {
+      hero,
+      props,
+      effect: cue.effect,
+      cameraPreset: cue.cameraPreset,
+      timeOfDay: cue.timeOfDay,
+      weather: cue.weather,
+      actions: cue.actions,
+    };
   }, [cue, lesson.assets]);
   const allNoteCues = useMemo(() => lesson.cues.filter((c) => c.notebook), [lesson]);
   const notePauseIdx = notePauseCue ? allNoteCues.findIndex((c) => c.id === notePauseCue.id) + 1 : 0;

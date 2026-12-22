@@ -205,7 +205,25 @@
         }
       ],
       "effect": "none",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "dawn",
+      "weather": "fog",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "rotate",
+          "to": 0.25,
+          "duration": 0.5
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.3
+        }
+      ]
     },
     {
       "id": "c2",
@@ -243,7 +261,36 @@
         }
       ],
       "effect": "steam",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "dawn",
+      "weather": "fog",
+      "actions": [
+        {
+          "at": 0.25,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.35
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.5,
+          "duration": 0.4
+        },
+        {
+          "at": 0.35,
+          "target": "hero",
+          "kind": "move",
+          "to": [
+            0,
+            0.25,
+            0
+          ],
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c3",
@@ -285,7 +332,32 @@
         }
       ],
       "effect": "steam",
-      "cameraPreset": "orbit"
+      "cameraPreset": "orbit",
+      "timeOfDay": "dawn",
+      "weather": "fog",
+      "actions": [
+        {
+          "at": 0.25,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.35
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.5,
+          "duration": 0.4
+        },
+        {
+          "at": 0.6,
+          "target": "prop-0",
+          "kind": "scale",
+          "to": 1.12,
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c4",
@@ -351,7 +423,32 @@
         }
       ],
       "effect": "heat",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "dawn",
+      "weather": "fog",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.05,
+          "duration": 0.3
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "shake",
+          "amplitude": 0.03,
+          "duration": 0.25
+        },
+        {
+          "at": 0.45,
+          "target": "all",
+          "kind": "shake",
+          "amplitude": 0.02,
+          "duration": 0.2
+        }
+      ]
     },
     {
       "id": "c5",
@@ -417,7 +514,36 @@
         }
       ],
       "effect": "none",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "dawn",
+      "weather": "fog",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "rotate",
+          "to": 0.25,
+          "duration": 0.5
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.3
+        },
+        {
+          "at": 0.3,
+          "target": "prop-1",
+          "kind": "move",
+          "to": [
+            0,
+            0.3,
+            0
+          ],
+          "duration": 0.45
+        }
+      ]
     },
     {
       "id": "c6",
@@ -457,7 +583,25 @@
         }
       ],
       "effect": "heat",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "dawn",
+      "weather": "fog",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.05,
+          "duration": 0.3
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "shake",
+          "amplitude": 0.03,
+          "duration": 0.25
+        }
+      ]
     },
     {
       "id": "c7",
@@ -494,7 +638,36 @@
         }
       ],
       "effect": "embers",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "dawn",
+      "weather": "fog",
+      "actions": [
+        {
+          "at": 0.12,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.1,
+          "duration": 0.35
+        },
+        {
+          "at": 0.4,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.6,
+          "duration": 0.5
+        },
+        {
+          "at": 0.35,
+          "target": "hero",
+          "kind": "move",
+          "to": [
+            0,
+            0.25,
+            0
+          ],
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c8",
@@ -532,7 +705,32 @@
         }
       ],
       "effect": "none",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "day",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "rotate",
+          "to": 0.25,
+          "duration": 0.5
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.3
+        },
+        {
+          "at": 0.6,
+          "target": "prop-0",
+          "kind": "scale",
+          "to": 1.12,
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c9",
@@ -581,7 +779,32 @@
         }
       ],
       "effect": "heat",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "day",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.05,
+          "duration": 0.3
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "shake",
+          "amplitude": 0.03,
+          "duration": 0.25
+        },
+        {
+          "at": 0.45,
+          "target": "all",
+          "kind": "shake",
+          "amplitude": 0.02,
+          "duration": 0.2
+        }
+      ]
     },
     {
       "id": "c10",
@@ -618,7 +841,25 @@
         }
       ],
       "effect": "steam",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "day",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.25,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.35
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.5,
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c11",
@@ -660,7 +901,25 @@
         }
       ],
       "effect": "none",
-      "cameraPreset": "orbit"
+      "cameraPreset": "orbit",
+      "timeOfDay": "day",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "rotate",
+          "to": 0.25,
+          "duration": 0.5
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.3
+        }
+      ]
     },
     {
       "id": "c12",
@@ -732,7 +991,36 @@
         }
       ],
       "effect": "steam",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "day",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.25,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.35
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.5,
+          "duration": 0.4
+        },
+        {
+          "at": 0.35,
+          "target": "hero",
+          "kind": "move",
+          "to": [
+            0,
+            0.25,
+            0
+          ],
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c13",
@@ -782,7 +1070,32 @@
         }
       ],
       "effect": "steam",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "day",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.25,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.35
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.5,
+          "duration": 0.4
+        },
+        {
+          "at": 0.6,
+          "target": "prop-0",
+          "kind": "scale",
+          "to": 1.12,
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c14",
@@ -831,7 +1144,32 @@
         }
       ],
       "effect": "none",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "day",
+      "weather": "clouds",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "rotate",
+          "to": 0.25,
+          "duration": 0.5
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.3
+        },
+        {
+          "at": 0.45,
+          "target": "all",
+          "kind": "shake",
+          "amplitude": 0.02,
+          "duration": 0.2
+        }
+      ]
     },
     {
       "id": "c15",
@@ -869,7 +1207,25 @@
         }
       ],
       "effect": "none",
-      "cameraPreset": "low"
+      "cameraPreset": "low",
+      "timeOfDay": "day",
+      "weather": "clouds",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "rotate",
+          "to": 0.25,
+          "duration": 0.5
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.3
+        }
+      ]
     },
     {
       "id": "c16",
@@ -919,7 +1275,25 @@
         }
       ],
       "effect": "none",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "day",
+      "weather": "clouds",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "rotate",
+          "to": 0.25,
+          "duration": 0.5
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.3
+        }
+      ]
     },
     {
       "id": "c17",
@@ -995,7 +1369,36 @@
         }
       ],
       "effect": "heat",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "day",
+      "weather": "clouds",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.05,
+          "duration": 0.3
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "shake",
+          "amplitude": 0.03,
+          "duration": 0.25
+        },
+        {
+          "at": 0.35,
+          "target": "hero",
+          "kind": "move",
+          "to": [
+            0,
+            0.25,
+            0
+          ],
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c18",
@@ -1051,7 +1454,32 @@
         }
       ],
       "effect": "none",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "day",
+      "weather": "clouds",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "rotate",
+          "to": 0.25,
+          "duration": 0.5
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.3
+        },
+        {
+          "at": 0.6,
+          "target": "prop-0",
+          "kind": "scale",
+          "to": 1.12,
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c19",
@@ -1098,7 +1526,32 @@
         }
       ],
       "effect": "steam",
-      "cameraPreset": "orbit"
+      "cameraPreset": "orbit",
+      "timeOfDay": "sunset",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.25,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.35
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.5,
+          "duration": 0.4
+        },
+        {
+          "at": 0.45,
+          "target": "all",
+          "kind": "shake",
+          "amplitude": 0.02,
+          "duration": 0.2
+        }
+      ]
     },
     {
       "id": "c20",
@@ -1175,7 +1628,25 @@
         }
       ],
       "effect": "steam",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "sunset",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.25,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.35
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.5,
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c21",
@@ -1225,7 +1696,25 @@
         }
       ],
       "effect": "heat",
-      "cameraPreset": "orbit"
+      "cameraPreset": "orbit",
+      "timeOfDay": "sunset",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.05,
+          "duration": 0.3
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "shake",
+          "amplitude": 0.03,
+          "duration": 0.25
+        }
+      ]
     },
     {
       "id": "c22",
@@ -1323,7 +1812,36 @@
         }
       ],
       "effect": "none",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "sunset",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "rotate",
+          "to": 0.25,
+          "duration": 0.5
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.3
+        },
+        {
+          "at": 0.35,
+          "target": "hero",
+          "kind": "move",
+          "to": [
+            0,
+            0.25,
+            0
+          ],
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c23",
@@ -1363,7 +1881,32 @@
         }
       ],
       "effect": "none",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "sunset",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "rotate",
+          "to": 0.25,
+          "duration": 0.5
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.3
+        },
+        {
+          "at": 0.6,
+          "target": "prop-0",
+          "kind": "scale",
+          "to": 1.12,
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c24",
@@ -1405,7 +1948,32 @@
         }
       ],
       "effect": "embers",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "sunset",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.12,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.1,
+          "duration": 0.35
+        },
+        {
+          "at": 0.4,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.6,
+          "duration": 0.5
+        },
+        {
+          "at": 0.45,
+          "target": "all",
+          "kind": "shake",
+          "amplitude": 0.02,
+          "duration": 0.2
+        }
+      ]
     },
     {
       "id": "c25",
@@ -1455,7 +2023,25 @@
         }
       ],
       "effect": "embers",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "sunset",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.12,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.1,
+          "duration": 0.35
+        },
+        {
+          "at": 0.4,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.6,
+          "duration": 0.5
+        }
+      ]
     },
     {
       "id": "c26",
@@ -1532,7 +2118,25 @@
         }
       ],
       "effect": "embers",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "sunset",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.12,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.1,
+          "duration": 0.35
+        },
+        {
+          "at": 0.4,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.6,
+          "duration": 0.5
+        }
+      ]
     },
     {
       "id": "c27",
@@ -1614,7 +2218,36 @@
         }
       ],
       "effect": "steam",
-      "cameraPreset": "orbit"
+      "cameraPreset": "orbit",
+      "timeOfDay": "sunset",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.25,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.35
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.5,
+          "duration": 0.4
+        },
+        {
+          "at": 0.35,
+          "target": "hero",
+          "kind": "move",
+          "to": [
+            0,
+            0.25,
+            0
+          ],
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c28",
@@ -1669,7 +2302,32 @@
         }
       ],
       "effect": "embers",
-      "cameraPreset": "low"
+      "cameraPreset": "low",
+      "timeOfDay": "sunset",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.12,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.1,
+          "duration": 0.35
+        },
+        {
+          "at": 0.4,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.6,
+          "duration": 0.5
+        },
+        {
+          "at": 0.6,
+          "target": "prop-0",
+          "kind": "scale",
+          "to": 1.12,
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c29",
@@ -1714,7 +2372,32 @@
         }
       ],
       "effect": "embers",
-      "cameraPreset": "orbit"
+      "cameraPreset": "orbit",
+      "timeOfDay": "sunset",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.12,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.1,
+          "duration": 0.35
+        },
+        {
+          "at": 0.4,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.6,
+          "duration": 0.5
+        },
+        {
+          "at": 0.45,
+          "target": "all",
+          "kind": "shake",
+          "amplitude": 0.02,
+          "duration": 0.2
+        }
+      ]
     },
     {
       "id": "c30",
@@ -1752,7 +2435,25 @@
         }
       ],
       "effect": "heat",
-      "cameraPreset": "low"
+      "cameraPreset": "low",
+      "timeOfDay": "dusk",
+      "weather": "clouds",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.05,
+          "duration": 0.3
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "shake",
+          "amplitude": 0.03,
+          "duration": 0.25
+        }
+      ]
     },
     {
       "id": "c31",
@@ -1790,7 +2491,25 @@
         }
       ],
       "effect": "heat",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "dusk",
+      "weather": "clouds",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.05,
+          "duration": 0.3
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "shake",
+          "amplitude": 0.03,
+          "duration": 0.25
+        }
+      ]
     },
     {
       "id": "c32",
@@ -1828,7 +2547,36 @@
         }
       ],
       "effect": "embers",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "dusk",
+      "weather": "clouds",
+      "actions": [
+        {
+          "at": 0.12,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.1,
+          "duration": 0.35
+        },
+        {
+          "at": 0.4,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.6,
+          "duration": 0.5
+        },
+        {
+          "at": 0.35,
+          "target": "hero",
+          "kind": "move",
+          "to": [
+            0,
+            0.25,
+            0
+          ],
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c33",
@@ -1883,7 +2631,32 @@
         }
       ],
       "effect": "steam",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "dusk",
+      "weather": "clouds",
+      "actions": [
+        {
+          "at": 0.25,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.35
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.5,
+          "duration": 0.4
+        },
+        {
+          "at": 0.6,
+          "target": "prop-0",
+          "kind": "scale",
+          "to": 1.12,
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c34",
@@ -1921,7 +2694,32 @@
         }
       ],
       "effect": "steam",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "dusk",
+      "weather": "clouds",
+      "actions": [
+        {
+          "at": 0.25,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.35
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.5,
+          "duration": 0.4
+        },
+        {
+          "at": 0.45,
+          "target": "all",
+          "kind": "shake",
+          "amplitude": 0.02,
+          "duration": 0.2
+        }
+      ]
     },
     {
       "id": "c35",
@@ -1972,7 +2770,36 @@
         }
       ],
       "effect": "none",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "dusk",
+      "weather": "clouds",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "rotate",
+          "to": 0.25,
+          "duration": 0.5
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.3
+        },
+        {
+          "at": 0.3,
+          "target": "prop-1",
+          "kind": "move",
+          "to": [
+            0,
+            0.3,
+            0
+          ],
+          "duration": 0.45
+        }
+      ]
     },
     {
       "id": "c36",
@@ -2005,7 +2832,25 @@
         }
       ],
       "effect": "none",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "night",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "rotate",
+          "to": 0.25,
+          "duration": 0.5
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.3
+        }
+      ]
     },
     {
       "id": "c37",
@@ -2077,7 +2922,36 @@
         }
       ],
       "effect": "none",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "night",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "rotate",
+          "to": 0.25,
+          "duration": 0.5
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.3
+        },
+        {
+          "at": 0.35,
+          "target": "hero",
+          "kind": "move",
+          "to": [
+            0,
+            0.25,
+            0
+          ],
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c38",
@@ -2153,7 +3027,32 @@
         }
       ],
       "effect": "heat",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "night",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.05,
+          "duration": 0.3
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "shake",
+          "amplitude": 0.03,
+          "duration": 0.25
+        },
+        {
+          "at": 0.6,
+          "target": "prop-0",
+          "kind": "scale",
+          "to": 1.12,
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c39",
@@ -2208,7 +3107,32 @@
         }
       ],
       "effect": "heat",
-      "cameraPreset": "low"
+      "cameraPreset": "low",
+      "timeOfDay": "night",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.05,
+          "duration": 0.3
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "shake",
+          "amplitude": 0.03,
+          "duration": 0.25
+        },
+        {
+          "at": 0.45,
+          "target": "all",
+          "kind": "shake",
+          "amplitude": 0.02,
+          "duration": 0.2
+        }
+      ]
     },
     {
       "id": "c40",
@@ -2263,7 +3187,25 @@
         }
       ],
       "effect": "steam",
-      "cameraPreset": "orbit"
+      "cameraPreset": "orbit",
+      "timeOfDay": "night",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.25,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.35
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.5,
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c41",
@@ -2314,7 +3256,32 @@
         }
       ],
       "effect": "none",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "night",
+      "weather": "clear",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "rotate",
+          "to": 0.25,
+          "duration": 0.5
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.3
+        },
+        {
+          "at": 0.6,
+          "target": "prop-1",
+          "kind": "glow",
+          "amplitude": 0.4,
+          "duration": 0.35
+        }
+      ]
     },
     {
       "id": "c42",
@@ -2351,7 +3318,36 @@
         }
       ],
       "effect": "steam",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "night",
+      "weather": "snow",
+      "actions": [
+        {
+          "at": 0.25,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.35
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.5,
+          "duration": 0.4
+        },
+        {
+          "at": 0.35,
+          "target": "hero",
+          "kind": "move",
+          "to": [
+            0,
+            0.25,
+            0
+          ],
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c43",
@@ -2417,7 +3413,32 @@
         }
       ],
       "effect": "none",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "night",
+      "weather": "snow",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "rotate",
+          "to": 0.25,
+          "duration": 0.5
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.3
+        },
+        {
+          "at": 0.6,
+          "target": "prop-0",
+          "kind": "scale",
+          "to": 1.12,
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c44",
@@ -2459,7 +3480,32 @@
         }
       ],
       "effect": "embers",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "night",
+      "weather": "snow",
+      "actions": [
+        {
+          "at": 0.12,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.1,
+          "duration": 0.35
+        },
+        {
+          "at": 0.4,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.6,
+          "duration": 0.5
+        },
+        {
+          "at": 0.45,
+          "target": "all",
+          "kind": "shake",
+          "amplitude": 0.02,
+          "duration": 0.2
+        }
+      ]
     },
     {
       "id": "c45",
@@ -2531,7 +3577,25 @@
         }
       ],
       "effect": "steam",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "night",
+      "weather": "snow",
+      "actions": [
+        {
+          "at": 0.25,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.35
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.5,
+          "duration": 0.4
+        }
+      ]
     },
     {
       "id": "c46",
@@ -2571,7 +3635,25 @@
         }
       ],
       "effect": "none",
-      "cameraPreset": "closeup"
+      "cameraPreset": "closeup",
+      "timeOfDay": "night",
+      "weather": "snow",
+      "actions": [
+        {
+          "at": 0.2,
+          "target": "hero",
+          "kind": "rotate",
+          "to": 0.25,
+          "duration": 0.5
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.3
+        }
+      ]
     },
     {
       "id": "c47",
@@ -2609,7 +3691,36 @@
         }
       ],
       "effect": "steam",
-      "cameraPreset": "wide"
+      "cameraPreset": "wide",
+      "timeOfDay": "night",
+      "weather": "snow",
+      "actions": [
+        {
+          "at": 0.25,
+          "target": "hero",
+          "kind": "pulse",
+          "amplitude": 0.06,
+          "duration": 0.35
+        },
+        {
+          "at": 0.5,
+          "target": "prop-0",
+          "kind": "glow",
+          "amplitude": 0.5,
+          "duration": 0.4
+        },
+        {
+          "at": 0.35,
+          "target": "hero",
+          "kind": "move",
+          "to": [
+            0,
+            0.25,
+            0
+          ],
+          "duration": 0.4
+        }
+      ]
     }
   ]
 }
