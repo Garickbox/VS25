@@ -12,7 +12,7 @@ import { buildCollisionScene } from './collisionScene';
 import { buildFieldScene } from './fieldScene';
 import { buildGlbScene } from './glbScene';
 import { buildSoundWavesScene } from './soundWavesScene';
-import { buildOhmCircuitScene } from './ohmCircuitScene';
+import { buildOhmCircuitScene, type OhmLabOverride } from './ohmCircuitScene';
 
 interface VideoStage3DProps {
   sceneId: Fx3dSceneId;
@@ -20,6 +20,7 @@ interface VideoStage3DProps {
   assets?: VideoAsset[] | null;
   phaseRef: React.MutableRefObject<number>;
   variantRef: React.MutableRefObject<string>;
+  ohmOverrideRef?: React.MutableRefObject<OhmLabOverride | null>;
   cameraHandleRef?: React.MutableRefObject<CameraRigHandle | null>;
   onHudState?: (state: CameraHudState) => void;
 }
@@ -43,12 +44,14 @@ function isGlbStudioScene(id: Fx3dSceneId): boolean {
   return id === 'glb' || id === 'sound' || id === 'ohm';
 }
 
-export function VideoStage3D({ sceneId, asset, assets, phaseRef, variantRef, cameraHandleRef, onHudState }: VideoStage3DProps) {
+export function VideoStage3D({ sceneId, asset, assets, phaseRef, variantRef, ohmOverrideRef, cameraHandleRef, onHudState }: VideoStage3DProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const sceneIdRef = useRef<Fx3dSceneId>(sceneId);
   const assetRef = useRef<VideoAsset | null | undefined>(asset);
   const assetsRef = useRef<VideoAsset[] | null | undefined>(assets);
+  const ohmRef = useRef<React.MutableRefObject<OhmLabOverride | null> | undefined>(ohmOverrideRef);
   const onHudRef = useRef(onHudState);
+  ohmRef.current = ohmOverrideRef;
   sceneIdRef.current = sceneId;
   assetRef.current = asset;
   assetsRef.current = assets;
@@ -118,7 +121,7 @@ export function VideoStage3D({ sceneId, asset, assets, phaseRef, variantRef, cam
       if (id === 'rocket') return buildRocketScene(scene);
       if (id === 'collision') return buildCollisionScene(scene);
       if (id === 'sound') return buildSoundWavesScene(scene, assetsRef.current, resolveUrl, maxAniso);
-      if (id === 'ohm') return buildOhmCircuitScene(scene);
+      if (id === 'ohm') return buildOhmCircuitScene(scene, ohmRef.current);
       if (id === 'glb') return buildGlbScene(scene, a);
       return buildFieldScene(scene);
     };

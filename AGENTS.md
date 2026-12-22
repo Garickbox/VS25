@@ -32,7 +32,10 @@
   - Поддерживаемые `fxVariant`: `wide`, `pluck`, `standing`, `harmonic`, `airwave`, `speaker`, `sax`, `oscilloscope`, `wavelength`, `chord`, `finale`.
   - Принимает опциональный `resolveUrl?: (id, fallbackUrl?) => Promise<string | null>` — в APK передаётся `resolveModelSource`.
 - `src/engine/video/fx3d/ohmCircuitScene.ts` — процедурная 3D-лаборатория постоянного тока (`scene: "ohm"`, Закон Ома, 8 класс ФГОС): источник питания с живым табло, ключ, лампа накаливания, реостат, амперметр, вольтметр и замкнутая цепь с носителями заряда строго внутри провода.
-- `src/engine/video/overlays/BoardProblemOverlay.tsx` — пошаговый разбор задач у доски (шаги раскрываются равномерно по длительности озвучки без блюра).
+- `src/engine/video/overlays/BoardProblemOverlay.tsx` — пошаговый разбор задач у доски (`given`/`si`/`hint`/`key`/`warn`, авто-показ по озвучке + ручные кнопки шагов).
+- `src/engine/video/overlays/OhmTriangleOverlay.tsx` — интерактивный SVG треугольник Ома (`ohmTriangle: { mode }`).
+- `src/engine/video/overlays/NotebookPauseOverlay.tsx` — стоп-кадр «Запиши в тетрадь» (`pauseForNote: true`).
+- `src/engine/video/overlays/OhmLabOverlay.tsx` — живой пульт управления 3D-стендом `ohm` (реостат/ключ/напряжение и сечение кабеля `S, l, ρ`).
 - `src/engine/video/fx3d/glbScene.ts` — одиночная внешняя `.glb`-модель.
 - `src/services/assetCatalogService.ts` — хранение индекса, `resolveModelSource(id, fallbackUrl)` и `buildAssetManifestPrompt()` (до 24 паспортов в системный промпт ИИ).
 - `src/services/lessonGenerator.ts` — генератор уроков через LLM; список допустимых `scene` должен всегда совпадать с `videoSchema.ts` (`rocket`, `collision`, `field`, `glb`, `sound`, `ohm`).
