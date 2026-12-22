@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import { validateLesson, type Lesson } from '../engine/core/schema';
 import { isVideoLesson, validateVideoLesson, type VideoLesson } from '../engine/video/videoSchema';
 import { VS25Native, isNativePlatform, type Vs25FolderScan } from './nativeBridge';
+import { registerLocalScan } from './assetCatalogService';
 
 const EXT_KEY = 'vs25.external.v1';
 
@@ -73,35 +74,52 @@ export async function importLessonFile(file: File): Promise<ExternalLessonEntry>
   return saveExternalLesson(raw, file.name);
 }
 
-export async function pickAndImportVs25Folder(): Promise<{ scan: Vs25FolderScan; imported: number; errors: string[] }> {
+export async function pickAndImportVs25Folder(): Promise<{ scan: Vs25FolderScan; imported: number; modelsCount: number; indexLoaded: boolean; errors: string[] }> {
   if (!isNativePlatform()) {
     throw new Error('Выбор папки Download/vs25 доступен в Android APK (в браузере нажмите «Импорт .json/.zip»).');
   }
   return importFromScan(await VS25Native.pickVs25Folder());
 }
 
-export async function rescanVs25Folder(): Promise<{ scan: Vs25FolderScan; imported: number; errors: string[] }> {
-  if (!isNativePlatform()) return { scan: { uri: '', displayName: '', files: [] }, imported: 0, errors: [] };
+export async function rescanVs25Folder(): Promise<{ scan: Vs25FolderScan; imported: number; modelsCount: number; indexLoaded: boolean; errors: string[] }> {
+  if (!isNativePlatform()) return { scan: { uri: '', displayName: '', files: [] }, imported: 0, modelsCount: 0, indexLoaded: false, errors: [] };
   return importFromScan(await VS25Native.scanVs25Folder());
 }
 
-async function importFromScan(scan: Vs25FolderScan): Promise<{ scan: Vs25FolderScan; imported: number; errors: string[] }> {
+function isAssetMetaJson(entryPath: string, name: string): boolean {
+  const p = entryPath.toLowerCase();
+  const n = name.toLowerCase();
+  return (
+    n === 'catalog.json' ||
+    n === 'catalog_index.json' ||
+    n === 'assets_catalog.json' ||
+    n.endsWith('.passport.json') ||
+    p.includes('/assets/') ||
+    p.includes('/sections/') ||
+    p.includes('/passports/')
+  );
+}
+
+async function importFromScan(scan: Vs25FolderScan): Promise<{ scan: Vs25FolderScan; imported: number; modelsCount: number; indexLoaded: boolean; errors: string[] }> {
+  const { modelsCount, indexLoaded } = await registerLocalScan(scan);
   let imported = 0;
   const errors: string[] = [];
   for (const entry of scan.files) {
     const lower = entry.name.toLowerCase();
+    const rel = entry.relativePath || entry.name;
     if (!lower.endsWith('.json') && !lower.endsWith('.zip')) continue;
+    if (lower.endsWith('.json') && isAssetMetaJson(rel, entry.name)) continue;
     try {
       const raw = lower.endsWith('.zip')
         ? await parseLessonFromZip((await VS25Native.readVs25Asset({ uri: entry.uri, base64: true })).content, true)
         : JSON.parse((await VS25Native.readVs25Asset({ uri: entry.uri })).content);
-      saveExternalLesson(raw, entry.relativePath || entry.name);
+      saveExternalLesson(raw, rel);
       imported++;
     } catch (e) {
       errors.push(`${entry.name}: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
-  return { scan, imported, errors };
+  return { scan, imported, modelsCount, indexLoaded, errors };
 }
 
 export async function exportLessonToVs25(lesson: AnyLessonJson): Promise<string> {

@@ -2,6 +2,8 @@ import type { Lesson } from '../engine/core/schema';
 import { validateLesson } from '../engine/core/schema';
 import type { LlmSettings } from './settings';
 import { callLlm } from './llmClient';
+import { buildAssetManifestPrompt } from './assetCatalogService';
+import { estimateSpeechMs, validateVideoLesson, type VideoLesson } from '../engine/video/videoSchema';
 import { compileSlide, DslSlideSchema, type DslSlide } from './lessonCompiler';
 
 export interface GenerateParams {
@@ -235,4 +237,93 @@ export function saveGenerated(lesson: Lesson): GeneratedEntry {
   all.push(entry);
   localStorage.setItem(GEN_KEY, JSON.stringify(all));
   return entry;
+}
+
+
+/** Генерирует интерактивный 3D-видеоурок (vs25-video-v1) с учётом паспортов и путей базы моделей VS25. */
+export async function generateVideoLesson(
+  p: GenerateParams,
+  s: LlmSettings,
+  onProgress?: (msg: string) => void,
+): Promise<VideoLesson> {
+  onProgress?.('Подбираю подходящие 3D-модели из базы VS25-assets…');
+  const manifest = buildAssetManifestPrompt(p.topic, p.subject);
+  const prompt = `Ты — сценарист 3D-видеоуроков VS25 по ФГОС (обращение на «вы»).
+Создай интерактивный видеоурок в формате JSON "vs25-video-v1" по теме: "${p.topic}" (${p.grade} класс, предмет: ${p.subject}, сложность: ${p.difficulty}).
+${p.sourceMaterial?.trim() ? `\nОпорный материал:\n${p.sourceMaterial.trim().slice(0, 3000)}\n` : ''}
+${manifest}
+
+Верни ТОЛЬКО валидный JSON без markdown строго такой структуры:
+{
+  "format": "vs25-video-v1",
+  "id": "video-${Date.now()}",
+  "title": "Название урока",
+  "subtitle": "Краткий подзаголовок",
+  "subject": "${p.subject}",
+  "grade": ${p.grade},
+  "durationMs": 60000,
+  "assets": [
+    { "id": "id-из-списка-выше", "title": "Название", "url": "https://..." }
+  ],
+  "chapters": [
+    { "id": "ch1", "title": "Глава 1", "startMs": 0, "scene": "glb" }
+  ],
+  "cues": [
+    {
+      "id": "c1",
+      "startMs": 0,
+      "endMs": 8000,
+      "speaker": "teacher",
+      "text": "Живая реплика учителя (25–50 слов)",
+      "scene": "glb",
+      "assetId": "id-из-assets",
+      "formula": { "tex": "p = m v", "caption": "Импульс" }
+    }
+  ]
+}
+
+Правила:
+- 8–12 реплик, чередуй speaker: "teacher" и "student" (живой диалог).
+- У каждой реплики scene строго из: "glb", "rocket", "collision", "field".
+- Если используешь scene: "glb" — ОБЯЗАТЕЛЬНО возьми реальные id/url из списка паспортов выше и перечисли их в assets[]. Если подходящей модели нет — используй "rocket", "collision" или "field".
+- Добавь 1–2 boardProblem (разбор типовой задачи) и 1–2 quiz с correctIndex и explanation.`;
+
+  onProgress?.('Генерирую сценарий и привязываю 3D-сцены…');
+  const raw = await callLlm(
+    [{ role: 'system', content: s.systemPrompt }, { role: 'user', content: prompt }],
+    s,
+  );
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '');
+  const obj = JSON.parse(cleaned) as Record<string, unknown>;
+  const rawCues = Array.isArray(obj.cues) ? obj.cues as Array<Record<string, unknown>> : [];
+  let cursor = 0;
+  const fixedCues = rawCues.map((c, i) => {
+    const text = String(c.text ?? '').trim() || 'Разберём этот шаг подробнее.';
+    const dur = estimateSpeechMs(text);
+    const startMs = cursor;
+    const endMs = cursor + dur;
+    cursor = endMs;
+    const sc = c.scene === 'rocket' || c.scene === 'collision' || c.scene === 'field' || c.scene === 'glb' ? c.scene : 'rocket';
+    return { ...c, id: String(c.id ?? `c${i + 1}`), startMs, endMs, speaker: c.speaker === 'student' ? 'student' : 'teacher', text, scene: sc };
+  });
+  const totalMs = Math.max(1000, cursor);
+  const rawCh = Array.isArray(obj.chapters) && obj.chapters.length > 0 ? obj.chapters as Array<Record<string, unknown>> : [{ id: 'ch1', title: String(obj.title ?? p.topic), startMs: 0, scene: fixedCues[0]?.scene ?? 'rocket' }];
+  const fixedChapters = rawCh.map((ch, i) => ({
+    id: String(ch.id ?? `ch${i + 1}`),
+    title: String(ch.title ?? `Глава ${i + 1}`),
+    startMs: i === 0 ? 0 : Math.max(0, Math.min(totalMs - 1, Number(ch.startMs) || 0)),
+    scene: ch.scene === 'rocket' || ch.scene === 'collision' || ch.scene === 'field' || ch.scene === 'glb' ? ch.scene : 'rocket',
+  }));
+  return validateVideoLesson({
+    format: 'vs25-video-v1',
+    id: String(obj.id || `video-${Date.now()}`),
+    title: String(obj.title || p.topic),
+    subtitle: obj.subtitle ? String(obj.subtitle) : undefined,
+    subject: p.subject,
+    grade: p.grade,
+    durationMs: totalMs,
+    assets: Array.isArray(obj.assets) ? obj.assets : undefined,
+    chapters: fixedChapters,
+    cues: fixedCues,
+  });
 }

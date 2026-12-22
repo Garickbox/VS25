@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { hasKey, loadSettings } from '../services/settings';
 import {
-  generatePlan, generateLessonMulti, saveGenerated,
+  generatePlan, generateLessonMulti, generateVideoLesson, saveGenerated,
   type GenerateParams, type GenerateProgress, type LessonPlan,
 } from '../services/lessonGenerator';
 import { fetchInfourokMaterial, parseInfourokText } from '../services/infourokImporter';
-import { exportLessonToVs25 } from '../services/folderPackService';
+import { exportLessonToVs25, saveExternalLesson } from '../services/folderPackService';
 
 export function GenerateScreen({ onBack, onGenerated }: { onBack: () => void; onGenerated: () => void }) {
   const [form, setForm] = useState<GenerateParams>({
@@ -35,6 +35,21 @@ export function GenerateScreen({ onBack, onGenerated }: { onBack: () => void; on
     const m = parseInfourokText(infourokRaw, infourokUrl || undefined);
     setForm((f) => ({ ...f, topic: f.topic || m.title.slice(0, 80), sourceMaterial: m.rawText }));
     setOk(`Материал прикреплён: ${m.keyPoints.length} тезисов`);
+  }
+
+  async function runVideoLesson() {
+    if (!form.topic.trim()) { setError('Введите тему урока.'); return; }
+    const s = loadSettings();
+    if (!hasKey(s)) { setError('Сначала укажите API-ключ в Настройках.'); return; }
+    setBusy(true); setError(''); setOk('');
+    try {
+      const vid = await generateVideoLesson(form, s, (m) => setOk(m));
+      saveExternalLesson(vid, `${vid.id}.json`);
+      const exp = await exportLessonToVs25(vid).catch(() => 'сохранено локально');
+      setOk(`Готов 3D-видеоурок «${vid.title}» (моделей: ${vid.assets?.length ?? 0}, реплик: ${vid.cues.length}) · ${exp}`);
+      onGenerated();
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
   }
 
   async function runPlan() {
@@ -106,7 +121,10 @@ export function GenerateScreen({ onBack, onGenerated }: { onBack: () => void; on
               Живой диалог [УЧИТЕЛЬ] ↔ [УЧЕНИК] (уважительная субординация)
             </label>
             <button onClick={() => void runPlan()} disabled={busy} style={{ ...primary, opacity: busy ? 0.6 : 1 }}>
-              {busy ? 'Составляем план…' : '1. Составить план (30 мин)'}
+              {busy ? 'Составляем план…' : '1. Составить план (слайды, 30 мин)'}
+            </button>
+            <button onClick={() => void runVideoLesson()} disabled={busy} style={{ ...ghost, width: '100%', marginTop: 8, borderColor: 'rgba(16,185,129,0.5)', color: '#6ee7b7', fontWeight: 700, opacity: busy ? 0.6 : 1 }}>
+              {busy ? 'Создаю 3D-видеоурок…' : 'Создать 3D-видеоурок (vs25-video-v1 с базой моделей)'}
             </button>
           </>
         )}

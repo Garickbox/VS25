@@ -219,6 +219,7 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
     <div style={{ position: 'fixed', inset: 0, background: '#040714', color: '#f8fafc', overflow: 'hidden', userSelect: 'none' }}>
       <VideoStage3D
         sceneId={cue.scene}
+        asset={cue.assetId ? lesson.assets?.find((a) => a.id === cue.assetId) ?? { id: cue.assetId } : lesson.assets?.[0] ?? null}
         phaseRef={phaseRef}
         variantRef={variantRef}
         cameraHandleRef={cameraHandleRef}

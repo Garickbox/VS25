@@ -4,14 +4,16 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import type { Fx3dSceneId } from '../videoSchema';
+import type { Fx3dSceneId, VideoAsset } from '../videoSchema';
 import { attachCameraRig, type CameraHudState, type CameraRigHandle } from './cameraRig';
 import { buildRocketScene } from './rocketScene';
 import { buildCollisionScene } from './collisionScene';
 import { buildFieldScene } from './fieldScene';
+import { buildGlbScene } from './glbScene';
 
 interface VideoStage3DProps {
   sceneId: Fx3dSceneId;
+  asset?: VideoAsset | null;
   phaseRef: React.MutableRefObject<number>;
   variantRef: React.MutableRefObject<string>;
   cameraHandleRef?: React.MutableRefObject<CameraRigHandle | null>;
@@ -33,18 +35,19 @@ function detectSoftwareGl(): boolean {
   }
 }
 
-export function VideoStage3D({ sceneId, phaseRef, variantRef, cameraHandleRef, onHudState }: VideoStage3DProps) {
+export function VideoStage3D({ sceneId, asset, phaseRef, variantRef, cameraHandleRef, onHudState }: VideoStage3DProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const sceneIdRef = useRef<Fx3dSceneId>(sceneId);
+  const assetRef = useRef<VideoAsset | null | undefined>(asset);
   const onHudRef = useRef(onHudState);
   sceneIdRef.current = sceneId;
+  assetRef.current = asset;
   onHudRef.current = onHudState;
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     const isSoftwareGl = detectSoftwareGl();
-
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: !isSoftwareGl, powerPreference: 'high-performance' });
@@ -65,13 +68,11 @@ export function VideoStage3D({ sceneId, phaseRef, variantRef, cameraHandleRef, o
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(48, w / h, 0.25, 220);
 
-    // Студийное окружение для отражений металла ракеты и тележек
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
     pmrem.dispose();
 
-    // Реальный кино-блум (UnrealBloomPass в полразрешения — быстро на Android GPU!)
     const composer = !isSoftwareGl ? new EffectComposer(renderer) : null;
     let bloomPass: UnrealBloomPass | null = null;
     if (composer) {
@@ -84,9 +85,14 @@ export function VideoStage3D({ sceneId, phaseRef, variantRef, cameraHandleRef, o
     if (cameraHandleRef) cameraHandleRef.current = rig.handle;
 
     let activeId: Fx3dSceneId = sceneIdRef.current;
-    const mountScene = (id: Fx3dSceneId) =>
-      id === 'rocket' ? buildRocketScene(scene) : id === 'collision' ? buildCollisionScene(scene) : buildFieldScene(scene);
-    let current = mountScene(activeId);
+    let activeAssetId = assetRef.current?.id ?? '';
+    const mountScene = (id: Fx3dSceneId, a?: VideoAsset | null) =>
+      id === 'rocket' ? buildRocketScene(scene)
+        : id === 'collision' ? buildCollisionScene(scene)
+        : id === 'glb' ? buildGlbScene(scene, a)
+        : buildFieldScene(scene);
+
+    let current = mountScene(activeId, assetRef.current);
 
     const resize = () => {
       const nw = Math.max(1, host.clientWidth || window.innerWidth);
@@ -130,18 +136,17 @@ export function VideoStage3D({ sceneId, phaseRef, variantRef, cameraHandleRef, o
       const now = performance.now();
       const dt = (now - lastTime) / 1000;
       lastTime = now;
-
-      if (sceneIdRef.current !== activeId) {
+      const nextAssetId = assetRef.current?.id ?? '';
+      if (sceneIdRef.current !== activeId || (sceneIdRef.current === 'glb' && nextAssetId !== activeAssetId)) {
         current.dispose();
         activeId = sceneIdRef.current;
-        current = mountScene(activeId);
+        activeAssetId = nextAssetId;
+        current = mountScene(activeId, assetRef.current);
       }
-
       const shot = current.update(phaseRef.current, variantRef.current);
       rig.applyShot(camera, shot, dt, phaseRef.current);
       if (composer) composer.render();
       else renderer.render(scene, camera);
-
       if (now - lastHudPush > 90 && onHudRef.current) {
         lastHudPush = now;
         onHudRef.current({
@@ -152,7 +157,6 @@ export function VideoStage3D({ sceneId, phaseRef, variantRef, cameraHandleRef, o
           fxFlashColor: shot.flashColor,
         });
       }
-
       if (isSoftwareGl) afterDraw(tick);
       else raf = requestAnimationFrame(tick);
     };

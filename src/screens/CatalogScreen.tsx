@@ -32,9 +32,9 @@ export function CatalogScreen({ profile, onRun, onGenerate, onProgress, onSettin
   async function onPickFolder() {
     setStatus('Сканирую Download/vs25…');
     try {
-      const { scan, imported, errors } = await pickAndImportVs25Folder();
+      const { scan, imported, modelsCount, indexLoaded, errors } = await pickAndImportVs25Folder();
       setLessons(getAllLessons());
-      setStatus(`Папка «${scan.displayName || 'vs25'}»: импортировано ${imported}${errors.length ? `, ошибок ${errors.length}` : ''}.`);
+      setStatus(`Папка «${scan.displayName || 'vs25'}»: уроков ${imported} · моделей .glb ${modelsCount}${indexLoaded ? ' · индекс ОК' : ''}${errors.length ? `, ошибок ${errors.length}` : ''}.`);
     } catch (e) { setStatus(e instanceof Error ? e.message : String(e)); }
   }
 

@@ -10,6 +10,7 @@ import { testLlm } from '../services/llmClient';
 import { fetchDeepSeekBalance, fetchProviderModels, loadCachedModels, type DiscoveredModel } from '../services/aiCatalog';
 import { ttsService } from '../services/ttsService';
 import { SettingsSoundTab } from './SettingsSoundTab';
+import { getLocalModelIds, loadAssetConfig, saveAssetBaseUrl, syncRemoteAssetIndex } from '../services/assetCatalogService';
 
 export type SettingsTab = 'sound' | 'ai';
 
@@ -21,6 +22,8 @@ export function SettingsScreen({ onBack, initialTab = 'sound' }: { onBack: () =>
   const [models, setModels] = useState<DiscoveredModel[]>(() => loadCachedModels(loadSettings().provider));
   const [balance, setBalance] = useState('');
   const [status, setStatus] = useState('');
+  const [assetCfg, setAssetCfg] = useState(() => loadAssetConfig());
+  const [localModelsN, setLocalModelsN] = useState(() => getLocalModelIds().length);
 
   useEffect(() => {
     let alive = true;
@@ -54,10 +57,22 @@ export function SettingsScreen({ onBack, initialTab = 'sound' }: { onBack: () =>
     catch (e) { setStatus(`Ошибка: ${e instanceof Error ? e.message : String(e)}`); }
   }
 
+  async function syncAssets() {
+    saveAssetBaseUrl(assetCfg.baseUrl);
+    setStatus('Загружаю индекс 3D-моделей…');
+    try {
+      const res = await syncRemoteAssetIndex(assetCfg.baseUrl);
+      setAssetCfg(loadAssetConfig());
+      setLocalModelsN(getLocalModelIds().length);
+      setStatus(`OK: в индексе ${res.total} моделей (${res.sections} разделов) · ${res.source}`);
+    } catch (e) { setStatus(`Ошибка индекса: ${e instanceof Error ? e.message : String(e)}`); }
+  }
+
   function saveAll() {
     saveSettings(s);
     saveTtsSettings(tts);
     saveSystemVoicePref(sysPref);
+    saveAssetBaseUrl(assetCfg.baseUrl);
     void ttsService.warmup(tts.voiceId, false, sysPref.enginePackage, sysPref.voiceName);
     setStatus('Сохранено');
   }
@@ -130,6 +145,17 @@ export function SettingsScreen({ onBack, initialTab = 'sound' }: { onBack: () =>
 
             <label style={lbl}>URL PocketBase (электронный журнал, необязательно)</label>
             <input value={s.pocketBaseUrl ?? ''} onChange={(e) => setS({ ...s, pocketBaseUrl: e.target.value })} style={inp} placeholder="https://your-pocketbase.example" />
+
+            <div style={{ marginTop: 10, padding: 12, borderRadius: 10, background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.28)' }}>
+              <label style={{ ...lbl, color: '#6ee7b7', fontWeight: 700 }}>База 3D-моделей (VS25-assets, НЕ в APK)</label>
+              <input value={assetCfg.baseUrl} onChange={(e) => setAssetCfg({ ...assetCfg, baseUrl: e.target.value })} style={inp} placeholder="https://raw.githubusercontent.com/Garickbox/VS25-assets/main/" />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 11, color: '#94a3b8' }}>
+                  Индекс: {assetCfg.totalGlb} GLB ({Object.keys(assetCfg.sections).length} разд.) · Локально: {localModelsN} .glb
+                </span>
+                <button type="button" onClick={() => void syncAssets()} style={smallBtn}>Синхронизировать индекс</button>
+              </div>
+            </div>
           </div>
         )}
 
