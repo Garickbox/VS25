@@ -99,7 +99,7 @@ class TtsEngineManager(
         @Suppress("UNUSED_PARAMETER") deHiss: Boolean,
         genId: Long,
         enginePkg: String? = null
-    ) {
+    ) = synchronized(this) {
         paused = false
         lastGenId = genId
         lastText = text
@@ -153,12 +153,12 @@ class TtsEngineManager(
         }
     }
 
-    fun stop(): Long {
+    fun stop(): Long = synchronized(this) {
         paused = false
         val gen = activeGenId.incrementAndGet()
         try { tts?.stop() } catch (_: Exception) {}
         uttToGen.clear(); uttStartedAt.clear(); uttVoice.clear(); uttText.clear()
-        return gen
+        gen
     }
 
     fun release() {

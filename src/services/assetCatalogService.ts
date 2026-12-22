@@ -41,6 +41,9 @@ const LIVE_MINT_URL = 'https://raw.githubusercontent.com/mintdotgg/free-3d-model
 let localEntryMap = new Map<string, Vs25FolderEntry>();
 let blobUrlCache = new Map<string, string>();
 let indexModelsCache: AssetIndexEntry[] | null = null;
+/** In-flight кэш промисов resolveModelSource: параллельные вызовы для одного assetId
+ *  не инициируют повторную загрузку модели. */
+let inFlightCache = new Map<string, Promise<{ url: string; origin: 'local' | 'remote' } | null>>();
 
 function normBase(url: string): string {
   const clean = (url || DEFAULT_ASSETS_BASE_URL).trim();
@@ -220,27 +223,39 @@ function base64ToBlobUrl(b64: string, mime = 'model/gltf-binary'): string {
  * 2) иначе берёт URL из урока (fallbackUrl) или из индекса каталога.
  */
 export async function resolveModelSource(assetId: string, fallbackUrl?: string): Promise<{ url: string; origin: 'local' | 'remote' } | null> {
-  if (blobUrlCache.has(assetId)) {
-    return { url: blobUrlCache.get(assetId)!, origin: 'local' };
+  const inFlight = inFlightCache.get(assetId);
+  if (inFlight) return inFlight;
+
+  const promise = (async (): Promise<{ url: string; origin: 'local' | 'remote' } | null> => {
+    if (blobUrlCache.has(assetId)) {
+      return { url: blobUrlCache.get(assetId)!, origin: 'local' };
+    }
+    const cleanId = assetId.replace(/\.glb$/i, '');
+    const localEntry = localEntryMap.get(cleanId) || localEntryMap.get(cleanId.toLowerCase());
+    if (localEntry && isNativePlatform()) {
+      try {
+        const { content } = await VS25Native.readVs25Asset({ uri: localEntry.uri, base64: true });
+        const blobUrl = base64ToBlobUrl(content);
+        blobUrlCache.set(assetId, blobUrl);
+        return { url: blobUrl, origin: 'local' };
+      } catch { /* fall through to remote */ }
+    }
+    if (fallbackUrl && /^https?:\/\//i.test(fallbackUrl)) {
+      return { url: fallbackUrl, origin: 'remote' };
+    }
+    if (indexModelsCache) {
+      const found = indexModelsCache.find((m) => m.id === cleanId);
+      if (found?.glb) return { url: found.glb, origin: 'remote' };
+    }
+    return null;
+  })();
+
+  inFlightCache.set(assetId, promise);
+  try {
+    return await promise;
+  } finally {
+    inFlightCache.delete(assetId);
   }
-  const cleanId = assetId.replace(/\.glb$/i, '');
-  const localEntry = localEntryMap.get(cleanId) || localEntryMap.get(cleanId.toLowerCase());
-  if (localEntry && isNativePlatform()) {
-    try {
-      const { content } = await VS25Native.readVs25Asset({ uri: localEntry.uri, base64: true });
-      const blobUrl = base64ToBlobUrl(content);
-      blobUrlCache.set(assetId, blobUrl);
-      return { url: blobUrl, origin: 'local' };
-    } catch { /* fall through to remote */ }
-  }
-  if (fallbackUrl && /^https?:\/\//i.test(fallbackUrl)) {
-    return { url: fallbackUrl, origin: 'remote' };
-  }
-  if (indexModelsCache) {
-    const found = indexModelsCache.find((m) => m.id === cleanId);
-    if (found?.glb) return { url: found.glb, origin: 'remote' };
-  }
-  return null;
 }
 
 const KEYWORD_TO_SECTIONS: Array<{ re: RegExp; cats: string[] }> = [
