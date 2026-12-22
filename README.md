@@ -60,6 +60,7 @@ src/
         rocketScene.ts      # Ракета и реактивный импульс
         collisionScene.ts   # Столкновения тележек
         fieldScene.ts       # Поле импульса силы F(t)
+        ohmCircuitScene.ts  # 3D-лаборатория «Закон Ома» (источник, ключ, лампа, реостат, A/V)
     core/                   # Движок классических слайд-уроков (schemaVersion: 1)
 ```
 

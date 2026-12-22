@@ -12,6 +12,7 @@ import { buildCollisionScene } from './collisionScene';
 import { buildFieldScene } from './fieldScene';
 import { buildGlbScene } from './glbScene';
 import { buildSoundWavesScene } from './soundWavesScene';
+import { buildOhmCircuitScene } from './ohmCircuitScene';
 
 interface VideoStage3DProps {
   sceneId: Fx3dSceneId;
@@ -39,7 +40,7 @@ function detectSoftwareGl(): boolean {
 }
 
 function isGlbStudioScene(id: Fx3dSceneId): boolean {
-  return id === 'glb' || id === 'sound';
+  return id === 'glb' || id === 'sound' || id === 'ohm';
 }
 
 export function VideoStage3D({ sceneId, asset, assets, phaseRef, variantRef, cameraHandleRef, onHudState }: VideoStage3DProps) {
@@ -94,8 +95,8 @@ export function VideoStage3D({ sceneId, asset, assets, phaseRef, variantRef, cam
 
     const applyLightingProfile = (id: Fx3dSceneId) => {
       if (isGlbStudioScene(id)) {
-        renderer.toneMappingExposure = 0.90;
-        scene.environmentIntensity = 0.34;
+        renderer.toneMappingExposure = id === 'ohm' ? 0.98 : 0.90;
+        scene.environmentIntensity = id === 'ohm' ? 0.45 : 0.34;
         if (bloomPass) bloomPass.strength = 0;
       } else {
         renderer.toneMappingExposure = 1.14;
@@ -117,6 +118,7 @@ export function VideoStage3D({ sceneId, asset, assets, phaseRef, variantRef, cam
       if (id === 'rocket') return buildRocketScene(scene);
       if (id === 'collision') return buildCollisionScene(scene);
       if (id === 'sound') return buildSoundWavesScene(scene, assetsRef.current, resolveUrl, maxAniso);
+      if (id === 'ohm') return buildOhmCircuitScene(scene);
       if (id === 'glb') return buildGlbScene(scene, a);
       return buildFieldScene(scene);
     };

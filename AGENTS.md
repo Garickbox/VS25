@@ -7,7 +7,7 @@
 
 ## 2. Жёсткие правила (не нарушать)
 1. **НЕ вшивать `.glb` / тяжёлые медиа в APK и в `public/`!** Все 3D-модели внешние (офлайн `Download/vs25/models/<id>.glb`, репозиторий `VS25-assets` или прямой CDN URL из `lesson.assets[].url`).
-2. **Анти-засвет (Zero-Glare) для `.glb`-сцен (`glb`, `sound`):**
+2. **Анти-засвет (Zero-Glare) для `.glb`-сцен (`glb`, `sound`, `ohm`):**
    - В `VideoStage3D.tsx` на сценах `'glb'` и `'sound'` **обязательно** обходить `EffectComposer`/`UnrealBloomPass` (`renderer.render(scene, camera)` напрямую), ставить `renderer.toneMappingExposure = 0.90` и `scene.environmentIntensity = 0.34`.
    - Причина: текстурированные Mint/CC0 модели часто имеют `baseColorFactor: [1,1,1,1]`; при включённом bloom (`threshold = 0.72`) и ярком окружении они превращаются в белое пятно.
    - В `glbScene.ts` и `soundWavesScene.ts` сбрасывать `envMapIntensity = 0.28`, держать `roughness >= 0.38` (если нет `roughnessMap`) и не завышать свет (`hemi <= 0.7`, `key <= 1.2`, `rim <= 0.45`).
@@ -20,7 +20,7 @@
 
 ## 3. Карта ключевых файлов
 - `src/engine/video/videoSchema.ts` — источник истины для формата **`vs25-video-v1`**:
-  - `Fx3dSceneId = 'collision' | 'field' | 'rocket' | 'glb' | 'sound'`
+  - `Fx3dSceneId = 'collision' | 'field' | 'rocket' | 'glb' | 'sound' | 'ohm'`
   - `VideoAssetSchema`: `{ id, title?, url?, section?, scale?, yGroundOffset?, position? }`
   - `VideoCueSchema`: `{ id, startMs, endMs, speaker, text, scene, assetId?, fxFrom?, fxTo?, fxVariant?, formula?, telemetry?, notebook?, boardProblem?, pauseForLab?, labId?, quiz? }`
   - `estimateSpeechMs(text)` — расчёт длительности русской фразы (`max(3200, round(words * 465))`).
@@ -31,9 +31,11 @@
   - Накладывает поверх гитары 6 анимированных 3D-струн (стоячие волны, узлы гармоник `n=1,2,3`), медиатор, кольца звукового фронта, облако продольных частиц воздуха и живой `CanvasTexture` CRT-экран осциллографа.
   - Поддерживаемые `fxVariant`: `wide`, `pluck`, `standing`, `harmonic`, `airwave`, `speaker`, `sax`, `oscilloscope`, `wavelength`, `chord`, `finale`.
   - Принимает опциональный `resolveUrl?: (id, fallbackUrl?) => Promise<string | null>` — в APK передаётся `resolveModelSource`.
+- `src/engine/video/fx3d/ohmCircuitScene.ts` — процедурная 3D-лаборатория постоянного тока (`scene: "ohm"`, Закон Ома, 8 класс ФГОС): источник питания с живым табло, ключ, лампа накаливания, реостат, амперметр, вольтметр и замкнутая цепь с носителями заряда строго внутри провода.
+- `src/engine/video/overlays/BoardProblemOverlay.tsx` — пошаговый разбор задач у доски (шаги раскрываются равномерно по длительности озвучки без блюра).
 - `src/engine/video/fx3d/glbScene.ts` — одиночная внешняя `.glb`-модель.
 - `src/services/assetCatalogService.ts` — хранение индекса, `resolveModelSource(id, fallbackUrl)` и `buildAssetManifestPrompt()` (до 24 паспортов в системный промпт ИИ).
-- `src/services/lessonGenerator.ts` — генератор уроков через LLM; список допустимых `scene` должен всегда совпадать с `videoSchema.ts` (`rocket`, `collision`, `field`, `glb`, `sound`).
+- `src/services/lessonGenerator.ts` — генератор уроков через LLM; список допустимых `scene` должен всегда совпадать с `videoSchema.ts` (`rocket`, `collision`, `field`, `glb`, `sound`, `ohm`).
 - `src/services/folderPackService.ts` — импорт папок и сканирование локальных `.glb`.
 
 ## 4. Как правильно создавать новые видеоуроки (`vs25-video-v1`)
