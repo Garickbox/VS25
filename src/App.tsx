@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { OpenMAICPlayer } from './engine';
 import { MoviePlayer } from './engine/video/MoviePlayer';
+import type { VideoInteractivityStats } from './engine/video/interactivityScore';
 import { isVideoLesson } from './engine/video/videoSchema';
 import type { LessonEntry } from './lessons';
 import { getCurrentProfile, type Profile } from './services/profiles';
@@ -27,10 +28,26 @@ export default function App() {
     recordAttempt({ profileId: profile.id, lessonId: running.id, slidesCompleted: c, totalSlides: t, completedAt: Date.now() });
   }, [profile, running]);
 
-  const handleVideoFinish = useCallback((scorePct: number, completed: number, total: number) => {
+  const handleVideoFinish = useCallback((scorePct: number, completed: number, total: number, stats?: VideoInteractivityStats) => {
     if (!profile || !running) return;
     const grade = scorePct >= 90 ? 5 : scorePct >= 72 ? 4 : scorePct >= 50 ? 3 : 2;
-    recordAttempt({ profileId: profile.id, lessonId: running.id, slidesCompleted: completed, totalSlides: total, grade, completedAt: Date.now() });
+    recordAttempt({
+      profileId: profile.id,
+      lessonId: running.id,
+      slidesCompleted: completed,
+      totalSlides: total,
+      grade,
+      completedAt: Date.now(),
+      scorePct,
+      quizTotal: stats?.quizTotal,
+      quizCorrect: stats?.quizCorrect,
+      boardsDone: stats?.boardsDone,
+      boardsTotal: stats?.boardsTotal,
+      notesDone: stats?.notesDone,
+      notesTotal: stats?.notesTotal,
+      interactiveDone: completed,
+      interactiveTotal: total,
+    });
   }, [profile, running]);
 
   useEffect(() => {

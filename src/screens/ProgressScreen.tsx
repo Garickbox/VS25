@@ -56,8 +56,13 @@ export function ProgressScreen({ profile, onBack }: { profile: Profile; onBack: 
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 14 }}>{lessons.get(a.lessonId) ?? a.lessonId}</div>
                   <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>
-                    {isTeacher ? `${st?.name ?? a.profileId} · ` : ''}{a.slidesCompleted}/{a.totalSlides} сл. · {new Date(a.completedAt).toLocaleString('ru-RU')} · {a.synced ? 'в базе' : 'локально'}
+                    {isTeacher ? `${st?.name ?? a.profileId} · ` : ''}{a.slidesCompleted}/{a.totalSlides} {a.scorePct !== undefined ? 'интерактивов' : 'сл.'} · {new Date(a.completedAt).toLocaleString('ru-RU')} · {a.synced ? 'в базе' : 'локально'}
                   </div>
+                  {a.scorePct !== undefined && (
+                    <div style={{ fontSize: 12, color: '#7dd3fc', marginTop: 3 }}>
+                      Результат: {a.scorePct}%{a.quizTotal ? ` · тесты ${a.quizCorrect ?? 0}/${a.quizTotal}` : ''}{a.boardsTotal ? ` · задачи ${a.boardsDone ?? 0}/${a.boardsTotal}` : ''}{a.notesTotal ? ` · конспекты ${a.notesDone ?? 0}/${a.notesTotal}` : ''}
+                    </div>
+                  )}
                 </div>
                 <div style={{ fontWeight: 800, fontSize: 18, color: grade >= 4 ? '#34d399' : grade === 3 ? '#fbbf24' : '#f87171' }}>
                   {grade}

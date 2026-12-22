@@ -13,6 +13,7 @@ import {
   sliceCueAtTime,
 } from './videoClock';
 import { VideoStage3D } from './fx3d/VideoStage3D';
+import { computeInteractivityScore, type VideoInteractivityStats } from './interactivityScore';
 import type { StagePropSpec, StageSpec } from './fx3d/glbScene';
 import type { CameraHudState, CameraRigHandle } from './fx3d/cameraRig';
 import { SubtitleAndHud } from './overlays/SubtitleAndHud';
@@ -25,7 +26,7 @@ import { QuizPauseOverlay } from './overlays/InteractiveLabAndQuiz';
 interface MoviePlayerProps {
   lesson: VideoLesson;
   onExit: () => void;
-  onFinish?: (scorePct: number, completedCount: number, totalCount: number) => void;
+  onFinish?: (scorePct: number, completedCount: number, totalCount: number, stats?: VideoInteractivityStats) => void;
 }
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -41,6 +42,7 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
   const [notePauseCueId, setNotePauseCueId] = useState<string | null>(null);
   const [answeredQuizzes, setAnsweredQuizzes] = useState<Record<string, boolean>>({});
   const [seenNotes, setSeenNotes] = useState<Record<string, boolean>>({});
+  const [seenBoards, setSeenBoards] = useState<Record<string, boolean>>({});
   const [activeWordIdx, setActiveWordIdx] = useState(0);
   const [camHud, setCamHud] = useState<CameraHudState>({
     shotLabel: 'ПЛАН 1 · ОБЩИЙ',
@@ -73,6 +75,12 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
   }, [lesson]);
 
   useEffect(() => { syncVisualRefs(timeMs); }, [timeMs, syncVisualRefs]);
+
+  // Автоучёт интерактива: просмотренная задача у доски засчитывается сразу.
+  useEffect(() => {
+    if (!cue.boardProblem) return;
+    setSeenBoards((prev) => (prev[cue.id] ? prev : { ...prev, [cue.id]: true }));
+  }, [cue]);
 
   const stopSpeech = useCallback(() => {
     genIdRef.current += 1;
@@ -139,12 +147,12 @@ export function MoviePlayer({ lesson, onExit, onFinish }: MoviePlayerProps) {
         setPlaying(false);
         timeMsRef.current = lesson.durationMs;
         setTimeMs(lesson.durationMs);
-        const totalQ = lesson.cues.filter((x) => x.quiz).length || 1;
-        const rightQ = Object.values(answeredQuizzes).filter(Boolean).length;
-        onFinish?.(Math.round((rightQ / totalQ) * 100), lesson.cues.length, lesson.cues.length);
+        // Автооценка за интерактив: тесты (вес 3), задачи у доски (1), конспекты-паузы (1).
+        const stats = computeInteractivityScore(lesson, answeredQuizzes, seenBoards, seenNotes);
+        onFinish?.(stats.scorePct, stats.interactiveDone, stats.interactiveTotal, stats);
       }
     });
-  }, [lesson, syncVisualRefs, answeredQuizzes, seenNotes, onFinish]);
+  }, [lesson, syncVisualRefs, answeredQuizzes, seenNotes, seenBoards, onFinish]);
 
   useEffect(() => {
     if (!playing || scrubbingRef.current) return;

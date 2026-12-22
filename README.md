@@ -108,6 +108,10 @@ node scripts/download-lesson-models.mjs <lesson.json> [папка] [--force] [--
 
 Готовый пример: [public/lessons/heat-capacity-8kl.json](public/lessons/heat-capacity-8kl.json) — «Удельная теплоёмкость: почему вода греется медленно», физика 8 класс (Перышкин): 47 реплик, 8 глав, 29,8 мин, 19 облачных моделей, 56 реквизитов в постановке, эффекты `steam`/`embers`/`heat`, 4 плана камеры, 11 квизов, 9 задач у доски, 7 конспектов с `pauseForNote`.
 
+### 6.1. Автооценка за интерактив
+
+После просмотра видеоурока `MoviePlayer` сам считает результат (`src/engine/video/interactivityScore.ts`): тесты — вес 3, просмотренные задачи у доски — 1, конспекты с паузой — 1. `scorePct` и детализация (сколько тестов верно, сколько досок/конспектов пройдено) сохраняются в попытке (`progress.ts`), оценка 2–5 ставится автоматически в `App.tsx`, отображается в журнале `ProgressScreen` и уходит в PocketBase (`journalSyncService.ts`). Учитель по-прежнему может переставить оценку вручную.
+
 ### 7. TTS
 
 `ttsService.ts`: нативный путь `VS25Native.initTts/speak/stop/pause/resume` → `TtsEngineManager.kt` (системный `TextToSpeech`); web-путь — `speechSynthesis`. Двухголосая озвучка учитель/ученик (`resolveVoiceForSpeaker`), `preprocessForSpeech`, остановка речи при размонтировании `MoviePlayer`, `synchronized(this)` вокруг `speak/stop`.

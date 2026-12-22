@@ -7,6 +7,16 @@ export interface Attempt {
   grade?: 2 | 3 | 4 | 5;
   teacherComment?: string;
   synced?: boolean;
+  /** Автооценка за интерактив (0..100) и её детализация. */
+  scorePct?: number;
+  quizTotal?: number;
+  quizCorrect?: number;
+  boardsDone?: number;
+  boardsTotal?: number;
+  notesDone?: number;
+  notesTotal?: number;
+  interactiveDone?: number;
+  interactiveTotal?: number;
 }
 
 const KEY = 'vs25_progress';
