@@ -37,9 +37,11 @@
 - `src/engine/video/overlays/NotebookPauseOverlay.tsx` — стоп-кадр «Запиши в тетрадь» (`pauseForNote: true`).
 - `src/engine/video/overlays/OhmLabOverlay.tsx` — живой пульт управления 3D-стендом `ohm` (реостат/ключ/напряжение и сечение кабеля `S, l, ρ`).
 - `src/engine/video/fx3d/glbScene.ts` — одиночная внешняя `.glb`-модель.
-- `src/services/assetCatalogService.ts` — хранение индекса, `resolveModelSource(id, fallbackUrl)` и `buildAssetManifestPrompt()` (до 24 паспортов в системный промпт ИИ).
-- `src/services/lessonGenerator.ts` — генератор уроков через LLM; список допустимых `scene` должен всегда совпадать с `videoSchema.ts` (`rocket`, `collision`, `field`, `glb`, `sound`, `ohm`).
-- `src/services/folderPackService.ts` — импорт папок и сканирование локальных `.glb`.
+- `src/services/assetCatalogService.ts` — хранение индекса, `resolveModelSource(id, fallbackUrl)` (локальный кэш → `lesson.assets[].url` → индекс; `inFlightCache` дедуплицирует параллельные загрузки) и `buildAssetManifestPrompt()` (до 24 паспортов + гид по 6 сценам и `fxVariant`).
+- `src/engine/video/videoScenes.ts` — **единый реестр сцен и `fxVariant`** (`VIDEO_SCENES`, `FX_VARIANTS_BY_SCENE`, `buildSceneGuidePrompt`). Используется промптом генератора и авторемонтом. При добавлении сцены обновляй и его.
+- `src/services/videoLessonRepair.ts` — **авторемонт ответа ИИ** (`extractJsonObject`, `sanitizeVideoDraft`): пересчёт таймингов по `estimateSpeechMs`, починка недопустимых сцен (например `cartoon` → `glb` с моделью по тексту реплики или офлайн-сцена), подстановка `assetId`, выравнивание глав по репликам, чистка битых url/дубликатов/неиспользуемых моделей, зажим `quiz.correctIndex`, отбрасывание `boardProblem` с <2 шагами, авто-`pauseForNote`, нормализация `ohmTriangle`, `telemetry <= 4`, отбрасывание неизвестных `fxVariant`.
+- `src/services/lessonGenerator.ts` — генератор уроков через LLM. `buildVideoLessonPrompt()` — промпт «режиссёра интерактивного 3D-фильма» (12–16 реплик, 4–6 глав, ≥3 сцены, quiz/boardProblem/notebook/formula/telemetry/лаборатория, строгий JSON). `generateVideoLesson()` → `callLlm` → `extractJsonObject` → `sanitizeVideoDraft` → `validateVideoLesson`; при ошибке — одна повторная попытка с текстом ошибки.
+- `src/services/folderPackService.ts` — импорт папок и сканирование локальных `.glb` (`registerLocalScan` в `assetCatalogService`).
 
 ## 4. Как правильно создавать новые видеоуроки (`vs25-video-v1`)
 - Перед вставкой URL в `lesson.assets[]` убедиться, что ссылка отвечает HTTP `200`/`206`, заголовок — реальный `glTF` (`b'glTF'`), и есть `Access-Control-Allow-Origin: *`.
@@ -53,9 +55,10 @@
 2. Создай `src/engine/video/fx3d/<name>Scene.ts`, экспортирующий `build<Name>Scene(scene, assets?, resolveUrl?, maxAnisotropy?): ActiveDirectorScene`.
 3. Добавь id сцены в:
    - `src/engine/video/videoSchema.ts` (`Fx3dSceneId` + `z.enum(...)`)
-   - `src/engine/video/fx3d/VideoStage3D.tsx` (`isGlbStudioScene` + `mountScene`)
-   - `src/services/lessonGenerator.ts` (промпт + валидация `sc` и `ch.scene`).
+   - `src/engine/video/videoScenes.ts` (`VIDEO_SCENES` + `fxVariants` → `buildSceneGuidePrompt` и авторемонт подхватят автоматически)
+   - `src/engine/video/fx3d/VideoStage3D.tsx` (`isGlbStudioScene` + `mountScene`).
 4. Поставь контактные тени, приглуши свет и материалы (без bloom), реализуй `dispose()`.
+5. Для многомодельной сцены общие `.glb` остаются облачными: загрузчик сцены получает `resolveUrl` (`resolveModelSource`) и не вшивает модели в APK.
 
 ## 6. Обязательная проверка перед коммитом / пушем
 ```bash

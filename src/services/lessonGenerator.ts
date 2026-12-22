@@ -3,7 +3,8 @@ import { validateLesson } from '../engine/core/schema';
 import type { LlmSettings } from './settings';
 import { callLlm } from './llmClient';
 import { buildAssetManifestPrompt } from './assetCatalogService';
-import { estimateSpeechMs, validateVideoLesson, type VideoLesson } from '../engine/video/videoSchema';
+import type { VideoLesson } from '../engine/video/videoSchema';
+import { extractJsonObject, sanitizeVideoDraft } from './videoLessonRepair';
 import { compileSlide, DslSlideSchema, type DslSlide } from './lessonCompiler';
 
 export interface GenerateParams {
@@ -240,6 +241,89 @@ export function saveGenerated(lesson: Lesson): GeneratedEntry {
 }
 
 
+/** Промпт «режиссёра интерактивного 3D-фильма»: сцены, планы, интерактив и строгий JSON. */
+export function buildVideoLessonPrompt(p: GenerateParams, manifest: string): string {
+  const mat = p.sourceMaterial?.trim()
+    ? `\n\nОпорный материал (переработай, не копируй сухо):\n${p.sourceMaterial.trim().slice(0, 3000)}`
+    : '';
+  return `Ты — режиссёр интерактивного 3D-фильма-урока VS25 (ФГОС, обращение на «вы»).
+Собери озвученный 3D-фильм по теме: "${p.topic}" (${p.grade} класс, предмет: ${p.subject}, сложность: ${p.difficulty}), который ученик не просто смотрит, а проходит интерактивно.${mat}
+
+${manifest}
+
+СЦЕНАРИЙ ФИЛЬМА (обязательно):
+- 12–16 реплик (cues); чередуй speaker: "teacher" и "student" (живой диалог, ученик задаёт вопросы).
+- 20–45 слов в реплике; startMs/endMs заполни последовательно (сервер пересчитает их точно по озвучке), а chapters привязывай к startMs первой реплики главы.
+- 4–6 глав (chapters); startMs главы = startMs её первой реплики, scene главы = scene этой реплики.
+- Это ФИЛЬМ, а не слайд-шоу: минимум 3 разные сцены за урок и разные планы fxVariant; у glb-реплик — разные assetId.
+
+ИНТЕРАКТИВ (встроить в фильм обязательно):
+- 1–2 quiz: {"id":"q1","question":"…","options":["…","…","…"],"correctIndex":0,"explanation":"…","wrongHints":["…"]}
+- 1–2 boardProblem (разбор типовой задачи): {"id":"bp1","title":"…","condition":"…","steps":[{"label":"Дано","text":"…","highlight":"given"},{"label":"Решение","text":"…","tex":"…","highlight":"key"}]} — минимум 2 шага; highlight: normal|given|si|hint|key|warn
+- 1–2 notebook с pauseForNote: true: {"id":"n1","heading":"…","body":"…","tex":"…"}
+- formula (KaTeX) на 2–4 ключевых репликах: {"tex":"…","caption":"…"}
+- telemetry (1–3 показателя) на 2–4 репликах: [{"label":"…","value":"…","unit":"…"}]
+- Если тема про электричество/Закон Ома: используй сцены "ohm" с fxVariant из гида выше, ohmTriangle:{"mode":"overview|findI|findU|findR","caption":"…"}, pauseForLab: true и labId: "ohm-wire" (или "ohm-circuit").
+- Если тема про механику/импульс: используй "collision", "field" или "rocket", а для лаборатории pauseForLab: true.
+- Интерактив ставь на РАЗНЫЕ реплики (не всё в одну).
+
+ПРАВИЛА 3D-СЦЕН:
+- scene строго из списка: "glb", "sound", "ohm", "rocket", "collision", "field". Других значений (например "cartoon") НЕТ.
+- "glb" — одна внешняя .glb-модель: у реплики ОБЯЗАТЕЛЬНЫ scene:"glb" и assetId из assets[]. Используй ТОЛЬКО id и url из паспортов моделей выше; НЕ выдумывай модели и ссылки.
+- Каждую использованную glb-модель перечисли в assets[]: {"id":"…","title":"…","url":"…"} (url копируй точно из паспорта).
+- "sound", "ohm", "rocket", "collision", "field" — встроенные офлайн-сцены, assets[] для них не нужны.
+- fxVariant бери только из списка для соответствующей сцены (гид выше).
+
+ФОРМАТ ОТВЕТА: верни ТОЛЬКО валидный JSON (без markdown, без комментариев) строго по схеме "vs25-video-v1":
+{
+  "format": "vs25-video-v1",
+  "id": "video-slug",
+  "title": "Название урока",
+  "subtitle": "Краткий подзаголовок",
+  "subject": "${p.subject}",
+  "grade": ${p.grade},
+  "durationMs": 180000,
+  "assets": [ { "id": "id-из-паспортов", "title": "Название", "url": "https://…" } ],
+  "chapters": [ { "id": "ch1", "title": "Глава 1", "startMs": 0, "scene": "glb" } ],
+  "cues": [
+    {
+      "id": "c1",
+      "startMs": 0,
+      "endMs": 9000,
+      "speaker": "teacher",
+      "text": "Живая реплика учителя (20–45 слов)",
+      "scene": "glb",
+      "assetId": "id-из-assets",
+      "fxFrom": 0,
+      "fxTo": 1,
+      "formula": { "tex": "p = m v", "caption": "Импульс" },
+      "telemetry": [ { "label": "Импульс", "value": "12", "unit": "кг·м/с" } ]
+    }
+  ]
+}`;
+}
+
+/** Одна попытка превратить ответ LLM в валидный видеоурок: парсинг + авторемонт + Zod-валидация. */
+interface VideoBuildAttempt {
+  lesson: VideoLesson | null;
+  repairs: string[];
+  error?: string;
+}
+
+function tryBuildVideoLesson(raw: string, p: GenerateParams): VideoBuildAttempt {
+  try {
+    const parsed = extractJsonObject(raw);
+    const { lesson, repairs } = sanitizeVideoDraft(parsed, {
+      topic: p.topic,
+      subject: p.subject,
+      grade: p.grade,
+    });
+    return { lesson, repairs };
+  } catch (e) {
+    return { lesson: null, repairs: [], error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 /** Генерирует интерактивный 3D-видеоурок (vs25-video-v1) с учётом паспортов и путей базы моделей VS25. */
 export async function generateVideoLesson(
   p: GenerateParams,
@@ -248,82 +332,35 @@ export async function generateVideoLesson(
 ): Promise<VideoLesson> {
   onProgress?.('Подбираю подходящие 3D-модели из базы VS25-assets…');
   const manifest = buildAssetManifestPrompt(p.topic, p.subject);
-  const prompt = `Ты — сценарист 3D-видеоуроков VS25 по ФГОС (обращение на «вы»).
-Создай интерактивный видеоурок в формате JSON "vs25-video-v1" по теме: "${p.topic}" (${p.grade} класс, предмет: ${p.subject}, сложность: ${p.difficulty}).
-${p.sourceMaterial?.trim() ? `\nОпорный материал:\n${p.sourceMaterial.trim().slice(0, 3000)}\n` : ''}
-${manifest}
-
-Верни ТОЛЬКО валидный JSON без markdown строго такой структуры:
-{
-  "format": "vs25-video-v1",
-  "id": "video-${Date.now()}",
-  "title": "Название урока",
-  "subtitle": "Краткий подзаголовок",
-  "subject": "${p.subject}",
-  "grade": ${p.grade},
-  "durationMs": 60000,
-  "assets": [
-    { "id": "id-из-списка-выше", "title": "Название", "url": "https://..." }
-  ],
-  "chapters": [
-    { "id": "ch1", "title": "Глава 1", "startMs": 0, "scene": "glb" }
-  ],
-  "cues": [
-    {
-      "id": "c1",
-      "startMs": 0,
-      "endMs": 8000,
-      "speaker": "teacher",
-      "text": "Живая реплика учителя (25–50 слов)",
-      "scene": "glb",
-      "assetId": "id-из-assets",
-      "formula": { "tex": "p = m v", "caption": "Импульс" }
-    }
-  ]
-}
-
-Правила:
-- 8–12 реплик, чередуй speaker: "teacher" и "student" (живой диалог).
-- У каждой реплики scene строго из: "ohm", "sound", "glb", "rocket", "collision", "field".
-- Если используешь scene: "glb" — ОБЯЗАТЕЛЬНО возьми реальные id/url из списка паспортов выше и перечисли их в assets[]. Если подходящей модели нет — используй "rocket", "collision" или "field".
-- Добавь 1–2 boardProblem (разбор типовой задачи) и 1–2 quiz с correctIndex и explanation.`;
+  const prompt = buildVideoLessonPrompt(p, manifest);
 
   onProgress?.('Генерирую сценарий и привязываю 3D-сцены…');
   const raw = await callLlm(
     [{ role: 'system', content: s.systemPrompt }, { role: 'user', content: prompt }],
     s,
   );
-  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '');
-  const obj = JSON.parse(cleaned) as Record<string, unknown>;
-  const rawCues = Array.isArray(obj.cues) ? obj.cues as Array<Record<string, unknown>> : [];
-  let cursor = 0;
-  const fixedCues = rawCues.map((c, i) => {
-    const text = String(c.text ?? '').trim() || 'Разберём этот шаг подробнее.';
-    const dur = estimateSpeechMs(text);
-    const startMs = cursor;
-    const endMs = cursor + dur;
-    cursor = endMs;
-    const sc = c.scene === 'rocket' || c.scene === 'collision' || c.scene === 'field' || c.scene === 'glb' || c.scene === 'sound' || c.scene === 'ohm' ? c.scene : 'rocket';
-    return { ...c, id: String(c.id ?? `c${i + 1}`), startMs, endMs, speaker: c.speaker === 'student' ? 'student' : 'teacher', text, scene: sc };
-  });
-  const totalMs = Math.max(1000, cursor);
-  const rawCh = Array.isArray(obj.chapters) && obj.chapters.length > 0 ? obj.chapters as Array<Record<string, unknown>> : [{ id: 'ch1', title: String(obj.title ?? p.topic), startMs: 0, scene: fixedCues[0]?.scene ?? 'rocket' }];
-  const fixedChapters = rawCh.map((ch, i) => ({
-    id: String(ch.id ?? `ch${i + 1}`),
-    title: String(ch.title ?? `Глава ${i + 1}`),
-    startMs: i === 0 ? 0 : Math.max(0, Math.min(totalMs - 1, Number(ch.startMs) || 0)),
-    scene: ch.scene === 'rocket' || ch.scene === 'collision' || ch.scene === 'field' || ch.scene === 'glb' || ch.scene === 'sound' || ch.scene === 'ohm' ? ch.scene : 'rocket',
-  }));
-  return validateVideoLesson({
-    format: 'vs25-video-v1',
-    id: String(obj.id || `video-${Date.now()}`),
-    title: String(obj.title || p.topic),
-    subtitle: obj.subtitle ? String(obj.subtitle) : undefined,
-    subject: p.subject,
-    grade: p.grade,
-    durationMs: totalMs,
-    assets: Array.isArray(obj.assets) ? obj.assets : undefined,
-    chapters: fixedChapters,
-    cues: fixedCues,
-  });
+  const first = tryBuildVideoLesson(raw, p);
+  if (first.lesson) {
+    if (first.repairs.length > 0) onProgress?.(`Сценарий собран, автоправок: ${first.repairs.length}`);
+    return first.lesson;
+  }
+
+  onProgress?.('Исправляю JSON сценария (авторемонт)…');
+  const repairPrompt = `Прошлый ответ не удалось превратить в валидный видеоурок vs25-video-v1.
+Ошибка: ${first.error ?? 'неизвестная'}
+
+Верни ТОЛЬКО полный валидный JSON vs25-video-v1 без markdown. Соблюдай: сцены только "glb"|"sound"|"ohm"|"rocket"|"collision"|"field"; у glb-реплик assetId из assets[] с реальными id/url из паспортов; 12–16 реплик; 4–6 глав; 1–2 quiz, 1–2 boardProblem, 1–2 notebook с pauseForNote, formula и telemetry.
+
+Прошлый ответ (исправь его целиком):
+${raw.slice(0, 8000)}`;
+  const raw2 = await callLlm(
+    [{ role: 'system', content: s.systemPrompt }, { role: 'user', content: repairPrompt }],
+    s,
+  );
+  const second = tryBuildVideoLesson(raw2, p);
+  if (second.lesson) {
+    if (second.repairs.length > 0) onProgress?.(`Сценарий собран после авторемонта, правок: ${second.repairs.length}`);
+    return second.lesson;
+  }
+  throw new Error(`ИИ не смог собрать валидный видеоурок: ${second.error ?? 'неизвестная ошибка'}`);
 }

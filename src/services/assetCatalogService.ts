@@ -1,4 +1,5 @@
 import { VS25Native, isNativePlatform, type Vs25FolderEntry, type Vs25FolderScan } from './nativeBridge';
+import { buildSceneGuidePrompt } from '../engine/video/videoScenes';
 
 export interface AssetIndexEntry {
   id: string;
@@ -328,7 +329,8 @@ export function buildAssetManifestPrompt(topic: string, subject: string): string
     `- Резервный онлайн-репозиторий (админ/сборка): ${cfg.baseUrl}`,
     `- Для темы "${topic}" выбраны разделы: ${secs.join(', ')}.`,
     `- Локально уже скачано .glb: ${localIds.size} шт.`,
-    '- Встроенные процедурные 3D-сцены движка (доступны всегда офлайн): "rocket", "collision", "field".',
+    '- ДОПУСТИМЫЕ 3D-СЦЕНЫ (значение scene в каждой реплике и главе):',
+    buildSceneGuidePrompt(),
     '- Для внешних GLB-моделей ставь scene: "glb" и указывай assetId из массива assets[].',
   ];
 
@@ -342,7 +344,7 @@ export function buildAssetManifestPrompt(topic: string, subject: string): string
       lines.push(`  • id="${m.id}"${loc} | "${m.title}" | dims=${dims} | url="${m.glb || ''}"`);
     }
   } else {
-    lines.push('- Индекс моделей ещё не синхронизирован: используй встроенные сцены "rocket", "collision", "field" (либо не выдумывай несуществующие GLB URL).');
+    lines.push('- Индекс моделей ещё не синхронизирован: используй встроенные офлайн-сцены "sound", "ohm", "rocket", "collision", "field" (либо не выдумывай несуществующие GLB URL).');
   }
 
   return lines.join('\n');
